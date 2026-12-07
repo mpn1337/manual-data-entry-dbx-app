@@ -1,9 +1,0 @@
-[project]
-name = "manual-data-entry-v2-spike"
-version = "0.0.0"
-requires-python = ">=3.13,<3.14"
-dependencies = [
-    "dash",
-    "psycopg[binary]>=3.2",
-    "databricks-sdk",
-]

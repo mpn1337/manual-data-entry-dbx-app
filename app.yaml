@@ -1,0 +1,6 @@
+command: ["python", "-m", "mde.app"]
+env:
+  - name: MDE_TABLES
+    value: "tables"
+  - name: PYTHONPATH
+    value: "src"

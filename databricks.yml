@@ -11,7 +11,7 @@ resources:
   apps:
     manual_data_entry_v2:
       name: manual-data-entry-v2
-      description: Spike for OBO group-role access to Lakebase (issue #1)
+      description: Manual data entry v2 - read-only grid
       source_code_path: .
       user_api_scopes:
         - postgres
@@ -21,3 +21,11 @@ resources:
             branch: projects/manual-data-entry-v2/branches/production
             database: projects/manual-data-entry-v2/branches/production/databases/databricks-postgres
             permission: CAN_CONNECT_AND_CREATE
+
+sync:
+  exclude:
+    - tests
+    - docs
+    - .venv
+    - spike
+    - prototype
