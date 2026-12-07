@@ -22,23 +22,63 @@ def accessible_tables(tables: list[Table], user_groups: list[str]) -> list[Table
     return [t for t in tables if role_for(t, user_groups) is not None]
 
 
-def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True) -> list[dict]:
-    """ag-grid column definitions. The Surrogate Key (id) is omitted; managed columns are greyed.
+# Column metadata for system-managed columns; business columns carry managed_by="user", editable=True.
+SYSTEM_COLUMNS = (
+    {"name": "is_deleted", "managed_by": "application", "editable": False, "type": "boolean", "hidden": True},
+    {"name": "recorded_at", "managed_by": "database", "editable": False, "type": "timestamp"},
+    {"name": "recorded_by", "managed_by": "database", "editable": False, "type": "text"},
+)
+NUMERIC_TYPES = ("integer", "bigint", "numeric")
+WIDTHS = {"integer": 100, "bigint": 120, "numeric": 120, "boolean": 100, "date": 130, "timestamp": 180}
+TIMESTAMP_FORMATTER = {"function": "params.value ? String(params.value).replace('T', ' ').slice(0, 19) : ''"}
 
-    The Business Key is editable only on unsaved rows; Lookup columns get a dropdown of `lookups[target]`.
+CHANGED_RULE = "!!params.data._changed && params.data._changed.includes(params.colDef.field)"
+ERROR_RULE = "!!(params.data._errors && params.data._errors[params.colDef.field])"
+ERROR_TOOLTIP = "params.data && params.data._errors ? params.data._errors[params.colDef.field] : null"
+INVALID_RULE = "!!params.data._new && (params.value == null || params.value === \"\")"
+
+
+def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True) -> list[dict]:
+    """ag-grid column definitions. The Surrogate Key (id) is omitted; system-managed columns are read-only.
+
+    Behaviour comes from column metadata (managed_by / editable). The Business Key is editable only on unsaved
+    rows; Lookup columns get a dropdown of `lookups[target]`.
     """
     lookups = lookups or {}
     defs = []
     for c in table.columns:
+        meta = {"managed_by": c.ownership, "editable": True}
         rule = "!params.data.is_deleted"
         if c.name in table.business_key:
             rule = "!!params.data._new && " + rule
-        d: dict = {"field": c.name, "headerName": c.name, "editable": {"function": rule} if can_edit else False}
+        editable = can_edit and meta["editable"]
+        d: dict = {
+            "field": c.name, "headerName": c.name,
+            "editable": {"function": rule} if editable else False,
+            "cellClass": "cell-editable" if editable else "cell-readonly",
+            "cellClassRules": {"cell-changed": CHANGED_RULE, "cell-error": ERROR_RULE,
+                               **({} if c.nullable else {"cell-invalid": INVALID_RULE})},
+            "tooltipValueGetter": {"function": ERROR_TOOLTIP},
+            "headerTooltip": f"{c.type}{'' if c.nullable else ', required'}",
+            "minWidth": WIDTHS.get(c.type, 140),
+        }
+        if c.type in NUMERIC_TYPES:
+            d.update(type="rightAligned", cellClass=[d["cellClass"], "num"])
+        if c.type == "timestamp":
+            d["valueFormatter"] = TIMESTAMP_FORMATTER
         if c.lookup:
             d["cellEditor"] = "agSelectCellEditor"
             d["cellEditorParams"] = {"values": lookups.get(c.lookup, [])}
         defs.append(d)
-    defs += [{"field": n, "headerName": n, "editable": False, "cellClass": "managed-cell"} for n in MANAGED_COLUMNS]
+    for s in SYSTEM_COLUMNS:
+        d = {"field": s["name"], "headerName": s["name"], "editable": s["editable"],
+             "cellClass": "managed-cell", "hide": s.get("hidden", False),
+             "headerClass": "managed-header",
+             "headerTooltip": f"System-managed ({s['managed_by']}), read-only",
+             "minWidth": WIDTHS.get(s["type"], 140)}
+        if s["type"] == "timestamp":
+            d["valueFormatter"] = TIMESTAMP_FORMATTER
+        defs.append(d)
     return defs
 
 

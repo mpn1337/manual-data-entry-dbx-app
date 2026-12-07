@@ -124,6 +124,29 @@ def validate(table: Table, changes: ChangeSet, orig: dict[str, Row], lookups: di
     return errors
 
 
+def by_column(table: Table, errors: dict[str, list[str]]) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
+    """Split row errors into per-column messages (row key -> column -> message) and the unattributable rest."""
+    cols: dict[str, dict[str, str]] = {}
+    rest: dict[str, list[str]] = {}
+    names = [c.name for c in table.columns]
+    for key, msgs in errors.items():
+        cols[key] = {}
+        for m in msgs:
+            col = next((n for n in names if m.startswith(f"column '{n}'")), None)
+            if col:
+                cols[key][col] = f"{cols[key][col]}; {m}" if col in cols[key] else m
+            else:
+                rest.setdefault(key, []).append(m)
+    return cols, rest
+
+
+def clear_cell_error(row: Row, column: str) -> Row:
+    """The row without the error mark of an edited cell."""
+    if "_errors" not in row:
+        return row
+    return {**row, "_errors": {k: v for k, v in row["_errors"].items() if k != column}}
+
+
 def build_statements(table: Table, changes: ChangeSet, user: str, now: datetime) -> list[Statement]:
     """Statements to run in one transaction. recorded_at/recorded_by are set by the application."""
     stmts = [Statement(None, "SELECT set_config('app.user', %s, true)", (user,))]
