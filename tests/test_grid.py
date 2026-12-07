@@ -103,5 +103,12 @@ def test_select_sql_hides_soft_deleted_rows_unless_asked():
     )
 
 
+def test_required_columns_flag_invalid_new_rows_and_all_user_columns_flag_changes():
+    cols = {c["field"]: c for c in column_defs(CURRENCY)}
+    assert set(cols["currency_code"]["cellClassRules"]) == {"cell-changed", "cell-invalid"}
+    assert set(cols["description"]["cellClassRules"]) == {"cell-changed"}
+    assert cols["recorded_by"].get("cellClassRules") is None
+
+
 def test_role_for_prefers_edit_group_over_read_group():
     assert role_for(CURRENCY, ["finance_read", "finance_edit"]) == "finance_edit"

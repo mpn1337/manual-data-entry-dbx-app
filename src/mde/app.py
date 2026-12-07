@@ -14,6 +14,7 @@ from mde.config import load_tables
 from mde.db import fetch_history, fetch_rows, save_changes, user_groups
 from mde.edits import describe_db_error, diff
 from mde.grid import accessible_tables, column_defs, role_for
+from mde.state import changed_columns, save_state, selection_state, unsaved_summary
 
 TABLES = {t.name: t for t in load_tables(Path(os.environ.get("MDE_TABLES", "tables")))}
 
@@ -203,7 +204,7 @@ def track(changed, _add, _delete, edits, orig, name, selected):
     def mark(row):
         row = {k: v for k, v in row.items() if k not in ("_dirty", "_changed")}
         before = orig.get(row["_key"])
-        row["_changed"] = [c.name for c in table.columns if before is not None and row.get(c.name) != before.get(c.name)]
+        row["_changed"] = changed_columns(table, row, before)
         dirty = _is_dirty(table, orig, row)
         if dirty:
             edits[row["_key"]] = row
@@ -232,8 +233,8 @@ def track(changed, _add, _delete, edits, orig, name, selected):
 
 @app.callback(Output("delete", "disabled"), Output("history", "disabled"), Input("grid", "selectedRows"))
 def selection_state(selected):
-    n = len(selected or [])
-    return n == 0, n != 1
+    s = selection_state(len(selected or []))
+    return s["delete_disabled"], s["history_disabled"]
 
 
 @app.callback(Output("count", "children"), Output("count", "data-count"), Output("save", "disabled"),
@@ -246,8 +247,9 @@ def summarize(edits, orig, name, visible):
         cs = diff(table, orig or {}, edits)
         n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
     options = [{"label": v, "value": v, "disabled": n > 0 and v != name} for v in visible or []]
-    return ((f"{n} unsaved change(s)" if n else "No unsaved changes"), n, n == 0, n == 0, options,
-            "save-state dirty" if n else "save-state")
+    text, class_name = unsaved_summary(n)
+    s = save_state(n)
+    return text, n, s["save_disabled"], s["discard_disabled"], options, class_name
 
 
 @app.callback(Output("status", "children"), Output("reload", "data"),
