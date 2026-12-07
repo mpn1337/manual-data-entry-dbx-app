@@ -12,6 +12,18 @@ Databricks CLI profile for this project's workspace: `free edition` (https://dbc
 
 The workspace already contains an **old, abandoned solution**: app `manual-data-entry-app`, Lakebase project `manual-data-entry` (also `mdm-lakebase` and `dp-interface-dev`). **Never modify, deploy to, or reuse these.** All work in this repository targets the **v2** solution, and every new Databricks resource must carry the `v2` suffix: app `manual-data-entry-v2`, Lakebase project `manual-data-entry-v2`, bundle name `manual-data-entry-v2`.
 
+## Deploy after every change (RULE)
+
+Every time a change is introduced (code, config, `tables/*.yaml`, `app.yaml`, `databricks.yml`), deploy the bundle and rerun the app afterwards, then check that it is running:
+
+```powershell
+databricks bundle deploy -t dev --profile "free edition"
+databricks bundle run manual_data_entry_v2 -t dev --profile "free edition"
+databricks apps get manual-data-entry-v2 --profile "free edition"
+```
+
+Only target the v2 app; never the old solution.
+
 ## Agent skills
 
 ### Issue tracker
