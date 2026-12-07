@@ -1,4 +1,4 @@
-"""Dash app: read-only spreadsheet workbench (layout A)."""
+﻿"""Dash app: read-only spreadsheet workbench (layout A)."""
 
 import os
 import uuid
@@ -22,16 +22,34 @@ server = app.server
 
 CSS = """
 .managed-cell { background-color: #f0f0f0; color: #888; }
-.va { display: flex; font-family: sans-serif; height: 100vh; }
-.va-side { width: 220px; background: #1b2a3a; color: #fff; padding: 12px; }
-.va-side h3 { margin-top: 0; }
-.nav-btn { display: block; width: 100%; margin: 4px 0; text-align: left; }
-.va-main { flex: 1; padding: 16px; overflow: auto; }
-.muted { color: #999; font-size: 12px; }
+body { margin: 0; }
+.va { display: flex; font-family: "Segoe UI", system-ui, sans-serif; height: 100vh; color: #1f2933; background: #f6f7f9; }
+.va-side { width: 232px; background: #1b2a3a; color: #e6ebf0; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+.va-side h3 { margin: 0 0 8px; font-size: 16px; }
+.va-side label { display: block; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.va-side label:hover { background: #26394d; }
+.va-side input[type=radio] { margin-right: 8px; }
+.va-side .muted { color: #9fb0c0; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.va-side .who { margin-top: auto; text-transform: none; letter-spacing: 0; word-break: break-all; }
+.va-main { flex: 1; padding: 20px 24px; overflow: auto; min-width: 0; }
+.va-main h2 { margin: 0 12px 0 0; font-size: 20px; }
+.muted { color: #6b7785; font-size: 12px; }
 .row-dirty { background-color: #fff6d6 !important; }
 .row-deleted { text-decoration: line-through; color: #999; }
-.error { color: #b00020; }
-.toolbar { display: flex; align-items: center; gap: 12px; }
+.error { color: #b00020; margin-top: 8px; }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar button { padding: 6px 12px; border: 1px solid #c5ccd4; border-radius: 6px; background: #fff; cursor: pointer; font: inherit; }
+.toolbar button:hover:not(:disabled) { background: #eef1f4; }
+.toolbar button:disabled { opacity: .45; cursor: not-allowed; }
+.toolbar button:focus-visible, .va-side label:focus-within { outline: 2px solid #2f6fdb; outline-offset: 2px; }
+.toolbar #save { background: #2f6fdb; border-color: #2f6fdb; color: #fff; }
+.toolbar #save:hover:not(:disabled) { background: #2559b3; }
+#count { font-size: 13px; color: #6b7785; margin-left: 4px; }
+.grid-empty { color: #6b7785; font-size: 14px; }
+#grid { border: 1px solid #d9dee4; border-radius: 6px; background: #fff; }
+#history-panel table { border-collapse: collapse; font-size: 13px; background: #fff; }
+#history-panel th, #history-panel td { border: 1px solid #e1e5ea; padding: 4px 8px; text-align: left; }
+#history-panel th { background: #eef1f4; }
 """
 app.index_string = app.index_string.replace("</head>", f"<style>{CSS}</style></head>")
 
@@ -51,6 +69,8 @@ GRID_OPTIONS = {
     "undoRedoCellEditingLimit": 50,
     "rowSelection": "multiple",
     "suppressRowClickSelection": True,
+    "overlayNoRowsTemplate": "<span class='grid-empty'>No rows to show. This table is empty or has no visible rows.</span>",
+    "overlayLoadingTemplate": "<span class='grid-empty'>Loading rows...</span>",
     "rowClassRules": {"row-dirty": "!!params.data._dirty", "row-deleted": "!!params.data.is_deleted"},
 }
 BEFORE_UNLOAD = """
@@ -76,7 +96,7 @@ def layout():
             html.H3("Data entry"),
             html.Div("Managed Tables", className="muted"),
             dcc.RadioItems(id="table", options=names, value=names[0] if names else None),
-            html.Div(f"Signed in as {email}", className="muted"),
+            html.Div(f"Signed in as {email}", className="muted who"),
         ]),
         html.Main(className="va-main", children=[
             html.Div(className="toolbar", children=[
@@ -87,9 +107,9 @@ def layout():
                 html.Div(style={"flex": 1}),
                 dcc.Checklist(id="showdel", options=[{"label": " show deleted", "value": "y"}], value=[]),
             ]),
-            dag.AgGrid(id="grid", rowData=[], columnDefs=[], dashGridOptions=GRID_OPTIONS,
+            dag.AgGrid(id="grid", rowData=None, columnDefs=[], dashGridOptions=GRID_OPTIONS,
                        defaultColDef={"flex": 1, "resizable": True, "sortable": True, "filter": True},
-                       className="ag-theme-quartz", style={"height": "65vh", "width": "100%"}),
+                       className="ag-theme-quartz", style={"height": "calc(100vh - 230px)", "minHeight": "240px", "width": "100%"}),
             html.Div(id="msg", className="muted"),
             html.Div(id="status"),
             html.Div(id="history-panel"),
