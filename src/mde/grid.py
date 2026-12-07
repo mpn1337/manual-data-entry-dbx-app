@@ -1,0 +1,32 @@
+"""Read-only grid view model: which tables a user sees, and how their columns are shown."""
+
+from mde.config import Table
+from mde.ddl import q, qt
+
+MANAGED_COLUMNS = ("is_deleted", "recorded_at", "recorded_by")
+
+
+def groups_of(table: Table) -> list[str]:
+    return [*table.access.read, *table.access.edit]
+
+
+def role_for(table: Table, user_groups: list[str]) -> str | None:
+    """The Access Group (Postgres role) to connect as, or None if the user has no access."""
+    return next((g for g in groups_of(table) if g in user_groups), None)
+
+
+def accessible_tables(tables: list[Table], user_groups: list[str]) -> list[Table]:
+    return [t for t in tables if role_for(t, user_groups) is not None]
+
+
+def column_defs(table: Table) -> list[dict]:
+    """ag-grid column definitions. The Surrogate Key (id) is omitted; managed columns are greyed."""
+    defs = [{"field": c.name, "headerName": c.name, "editable": False} for c in table.columns]
+    defs += [{"field": n, "headerName": n, "editable": False, "cellClass": "managed-cell"} for n in MANAGED_COLUMNS]
+    return defs
+
+
+def select_sql(table: Table, show_deleted: bool) -> str:
+    cols = ", ".join(q(d["field"]) for d in column_defs(table))
+    where = "" if show_deleted else " WHERE NOT is_deleted"
+    return f"SELECT {cols} FROM {qt(table.name)}{where} ORDER BY {q('id')}"
