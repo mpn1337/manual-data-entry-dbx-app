@@ -106,7 +106,7 @@ def test_select_sql_hides_soft_deleted_rows_unless_asked():
 def test_required_columns_flag_invalid_new_rows_and_all_user_columns_flag_changes():
     cols = {c["field"]: c for c in column_defs(CURRENCY)}
     assert set(cols["currency_code"]["cellClassRules"]) == {"cell-changed", "cell-error", "cell-invalid"}
-    assert set(cols["description"]["cellClassRules"]) == {"cell-changed"}
+    assert set(cols["description"]["cellClassRules"]) == {"cell-changed", "cell-error"}
     assert cols["recorded_by"].get("cellClassRules") is None
 
 
