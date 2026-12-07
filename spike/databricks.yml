@@ -1,0 +1,23 @@
+bundle:
+  name: manual-data-entry-v2
+
+targets:
+  dev:
+    default: true
+    workspace:
+      host: https://dbc-e3f191cd-7308.cloud.databricks.com
+
+resources:
+  apps:
+    manual_data_entry_v2:
+      name: manual-data-entry-v2
+      description: Spike for OBO group-role access to Lakebase (issue #1)
+      source_code_path: .
+      user_api_scopes:
+        - postgres
+      resources:
+        - name: database
+          postgres:
+            branch: projects/manual-data-entry-v2/branches/production
+            database: projects/manual-data-entry-v2/branches/production/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE

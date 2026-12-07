@@ -1,7 +1,7 @@
 command: ["python", "app.py"]
 env:
   - name: SPIKE_GROUP_ROLE
-    value: "<databricks_group_name>"
+    value: "test-group"
   # Only for ?mode=exchange: the Lakebase endpoint resource path
   - name: SPIKE_ENDPOINT
-    value: "<endpoint>"
+    value: "projects/manual-data-entry-v2/branches/production/endpoints/primary"
