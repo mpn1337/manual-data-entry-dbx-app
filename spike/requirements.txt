@@ -1,3 +1,0 @@
-dash
-psycopg[binary]>=3.2
-databricks-sdk
