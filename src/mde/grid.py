@@ -12,7 +12,10 @@ def groups_of(table: Table) -> list[str]:
 
 def role_for(table: Table, user_groups: list[str]) -> str | None:
     """The Access Group (Postgres role) to connect as, or None if the user has no access."""
-    return next((g for g in groups_of(table) if g in user_groups), None)
+    for g in (*table.access.edit, *table.access.read):  # prefer edit so editors who also read can save
+        if g in user_groups:
+            return g
+    return None
 
 
 def accessible_tables(tables: list[Table], user_groups: list[str]) -> list[Table]:

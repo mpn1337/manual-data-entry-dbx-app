@@ -1,6 +1,8 @@
 """Per-request, on-behalf-of-user Lakebase access (ADR 0002)."""
 
+import hashlib
 import os
+import time
 from datetime import datetime, timezone
 from decimal import Decimal
 import psycopg
@@ -11,11 +13,25 @@ from mde.edits import build_statements, describe_db_error, diff, validate
 from mde.grid import select_sql
 
 
+GROUP_TTL_SECONDS = 60
+_group_cache: dict[str, tuple[float, list[str]]] = {}
+
+
 def user_groups(host: str, token: str) -> list[str]:
+    """Databricks groups of the token's user (SCIM), cached briefly to avoid a lookup on every callback."""
+    key = hashlib.sha256(token.encode()).hexdigest()
+    now = time.monotonic()
+    hit = _group_cache.get(key)
+    if hit and now - hit[0] < GROUP_TTL_SECONDS:
+        return hit[1]
     from databricks.sdk import WorkspaceClient
 
     me = WorkspaceClient(host=host, token=token, auth_type="pat").current_user.me()
-    return [g.display for g in me.groups or [] if g.display]
+    groups = [g.display for g in me.groups or [] if g.display]
+    for k in [k for k, (t, _) in _group_cache.items() if now - t >= GROUP_TTL_SECONDS]:
+        del _group_cache[k]
+    _group_cache[key] = (now, groups)
+    return groups
 
 
 def connect(role: str, token: str) -> psycopg.Connection:

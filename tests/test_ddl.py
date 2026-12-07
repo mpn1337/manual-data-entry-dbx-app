@@ -75,7 +75,7 @@ def test_group_roles_and_grants():
 def test_up_to_date_table_needs_no_schema_change():
     out = sql(CURRENCY, existing=existing_currency())
     assert "CREATE TABLE \"data_entry\".\"currency\"" not in out
-    assert "ALTER TABLE" not in out
+    assert 'ALTER TABLE "data_entry"."currency"' not in out
 
 
 def test_new_nullable_column_is_added():
@@ -110,3 +110,14 @@ def test_table_in_database_but_not_in_config_is_refused():
     existing["orphan"] = {"id": ("bigint", False)}
     with pytest.raises(DestructiveChangeError, match="table 'orphan'"):
         sql(CURRENCY, existing=existing)
+
+
+def test_lookup_target_is_readable_by_referencing_tables_groups():
+    out = sql(CURRENCY, FX)
+    assert 'GRANT SELECT ON "data_entry"."currency" TO "admins"' in out
+
+
+def test_change_history_has_row_level_security_per_group():
+    out = sql(CURRENCY, FX)
+    assert 'ALTER TABLE "data_entry"."change_history" ENABLE ROW LEVEL SECURITY' in out
+    assert "table_name IN ('currency', 'fx')" in out

@@ -6,12 +6,13 @@ from pathlib import Path
 
 import dash
 import dash_ag_grid as dag
+import psycopg
 from dash import Input, Output, State, callback_context, dcc, html, no_update
 from flask import has_request_context, request
 
 from mde.config import load_tables
 from mde.db import fetch_history, fetch_rows, save_changes, user_groups
-from mde.edits import diff
+from mde.edits import describe_db_error, diff
 from mde.grid import accessible_tables, column_defs, role_for
 
 TABLES = {t.name: t for t in load_tables(Path(os.environ.get("MDE_TABLES", "tables")))}
@@ -125,11 +126,18 @@ def load(name, showdel, _discard, _reload):
     if ctx is None:
         return [], [], "", "No table selected or no access.", {}, {}
     token, email, table, role = ctx
-    rows, lookups = fetch_rows(table, role, token, email, bool(showdel), TABLES)
+    try:
+        rows, lookups = fetch_rows(table, role, token, email, bool(showdel), TABLES)
+    except psycopg.Error as e:
+        return [], [], table.name, f"Could not load {table.name}: {_db_message(e)}", {}, {}
     rows = [_prepare(r) for r in rows]
     can_edit = table.name in {t.name for t in TABLES.values() if role in t.access.edit}
     return (rows, column_defs(table, lookups, can_edit), table.name, f"{len(rows)} row(s)",
             {r["_key"]: r for r in rows}, {})
+
+
+def _db_message(e: psycopg.Error) -> str:
+    return describe_db_error(e.sqlstate, str(e).splitlines()[0] if str(e) else type(e).__name__)
 
 
 def _is_dirty(table, orig, row) -> bool:
@@ -196,7 +204,10 @@ def save(_n, edits, orig, name, reload):
     if ctx is None:
         return html.Div("No access.", className="error"), no_update
     token, email, table, role = ctx
-    errors = save_changes(table, TABLES, role, token, email, orig or {}, edits or {})
+    try:
+        errors = save_changes(table, TABLES, role, token, email, orig or {}, edits or {})
+    except psycopg.Error as e:
+        return html.Div(f"Nothing was saved. Your edits are kept. {_db_message(e)}", className="error"), no_update
     if errors:
         items = []
         for key, msgs in errors.items():
@@ -221,7 +232,10 @@ def show_history(_n, name, _reload, selected):
     if len(rows) != 1:
         return html.Div("Select exactly one saved row to see its Change History.", className="muted")
     token, _email, table, role = ctx
-    lines = fetch_history(table, int(rows[0]["id"]), role, token)
+    try:
+        lines = fetch_history(table, int(rows[0]["id"]), role, token)
+    except psycopg.Error as e:
+        return html.Div(f"Could not load Change History: {_db_message(e)}", className="error")
     if not lines:
         return html.Div("No Change History for this row.", className="muted")
     cols = ("changed_at", "changed_by", "operation", "column", "old", "new")

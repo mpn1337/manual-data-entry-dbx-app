@@ -17,7 +17,9 @@ SQL_TYPES = {
     "date": "date",
     "timestamp": "timestamptz",
 }
-IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+GROUP_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ .@-]{0,49}")  # no quotes or $: names are embedded in SQL
+MAX_NAME = 63  # Postgres identifier limit
 
 
 class ConfigError(ValueError):
@@ -28,6 +30,14 @@ class Access(BaseModel):
     model_config = ConfigDict(extra="forbid")
     read: list[str] = []
     edit: list[str] = Field(min_length=1)
+
+    @field_validator("read", "edit")
+    @classmethod
+    def _groups(cls, v: list[str]) -> list[str]:
+        for g in v:
+            if not GROUP_NAME.fullmatch(g):
+                raise ValueError(f"invalid access group name {g!r} (letters, digits, space, _ . @ -; max 50)")
+        return v
 
 
 class Column(BaseModel):
@@ -46,7 +56,7 @@ class Column(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        if not IDENTIFIER.match(v):
+        if not IDENTIFIER.fullmatch(v):
             raise ValueError(f"invalid identifier '{v}' (lowercase letters, digits, underscore)")
         if v in RESERVED_COLUMNS:
             raise ValueError(f"column name '{v}' is reserved")
@@ -94,7 +104,7 @@ class Table(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        if not IDENTIFIER.match(v):
+        if not IDENTIFIER.fullmatch(v):
             raise ValueError(f"invalid table name '{v}'")
         return v
 
@@ -110,6 +120,10 @@ class Table(BaseModel):
         for k in self.business_key:
             if by_name[k].nullable:
                 raise ValueError(f"table '{self.name}': business key column '{k}' must be nullable: false")
+        generated = [f"trg_{self.name}_history"] + [f"fk_{self.name}_{c.name}" for c in self.columns if c.lookup]
+        for g in generated:
+            if len(g) > MAX_NAME:
+                raise ValueError(f"table \x27{self.name}\x27: generated name \x27{g}\x27 exceeds {MAX_NAME} characters")
         for i, row in enumerate(self.seed):
             for key in row:
                 if key not in by_name:

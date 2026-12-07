@@ -100,3 +100,7 @@ def test_select_sql_hides_soft_deleted_rows_unless_asked():
     assert select_sql(CURRENCY, show_deleted=True).split(" FROM ")[0] == (
         'SELECT "id", "currency_code", "description", "is_deleted", "recorded_at", "recorded_by"'
     )
+
+
+def test_role_for_prefers_edit_group_over_read_group():
+    assert role_for(CURRENCY, ["finance_read", "finance_edit"]) == "finance_edit"

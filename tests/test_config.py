@@ -87,3 +87,26 @@ def test_seed_value_violating_rule_fails():
 def test_duplicate_table_names_fail():
     with pytest.raises(ConfigError, match="duplicate"):
         parse(CURRENCY, CURRENCY)
+
+
+def _doc(name="t", group="g"):
+    return {"name": name, "access": {"read": [], "edit": [group]},
+            "columns": [{"name": "k", "type": "text", "nullable": False}], "business_key": ["k"]}
+
+
+@pytest.mark.parametrize("group", ["a$$; DROP", "a'b", 'a"b', "a$b"])
+def test_group_names_with_quotes_or_dollars_are_rejected(group):
+    with pytest.raises(ConfigError):
+        parse_tables([_doc(group=group)])
+
+
+def test_identifier_with_trailing_newline_is_rejected():
+    with pytest.raises(ConfigError):
+        parse_tables([_doc(name="t\n")])
+
+
+def test_generated_constraint_names_over_63_chars_are_rejected():
+    long_tbl = "t" * 30
+    docs = [_doc(name="tgt"), f"name: {long_tbl}\naccess: {{read: [], edit: [g]}}\ncolumns:\n  - {{name: k, type: text, nullable: false}}\n  - {{name: {'c' * 40}, type: text, lookup: tgt}}\nbusiness_key: [k]\n"]
+    with pytest.raises(ConfigError, match="63"):
+        parse_tables(docs)

@@ -109,8 +109,8 @@ CHANGE_HISTORY = f"""CREATE TABLE IF NOT EXISTS {qt('change_history')} (
 
 def _role(group: str) -> str:
     return (
-        f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = {lit(group)}) THEN "
-        f"PERFORM databricks_create_role({lit(group)}, 'GROUP'); END IF; END $$"
+        f"DO $mde_role$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = {lit(group)}) THEN "
+        f"PERFORM databricks_create_role({lit(group)}, 'GROUP'); END IF; END $mde_role$"
     )
 
 
@@ -124,7 +124,7 @@ def plan(tables: list[Table], existing: ExistingSchema) -> list[str]:
     stmts = [f"CREATE SCHEMA IF NOT EXISTS {q(SCHEMA)}"]
     groups = sorted({g for t in tables for g in (*t.access.read, *t.access.edit)})
     stmts += [_role(g) for g in groups]
-    stmts += [CHANGE_HISTORY, TRIGGER_FUNCTION]
+    stmts += [CHANGE_HISTORY, f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
 
     for t in tables:
         if t.name in existing:
@@ -140,9 +140,19 @@ def plan(tables: list[Table], existing: ExistingSchema) -> list[str]:
     for g in groups:
         stmts.append(f"GRANT USAGE ON SCHEMA {q(SCHEMA)} TO {q(g)}")
         stmts.append(f"GRANT SELECT ON {qt('change_history')} TO {q(g)}")
+        names = ", ".join(lit(t.name) for t in tables if g in (*t.access.read, *t.access.edit))
+        policy = q("hist_" + g)
+        stmts.append(f"DROP POLICY IF EXISTS {policy} ON {qt('change_history')}")
+        stmts.append(
+            f"CREATE POLICY {policy} ON {qt('change_history')} FOR SELECT TO {q(g)} USING (table_name IN ({names}))"
+        )
     for t in tables:
         for g in t.access.read:
             stmts.append(f"GRANT SELECT ON {qt(t.name)} TO {q(g)}")
         for g in t.access.edit:
             stmts.append(f"GRANT SELECT, INSERT, UPDATE ON {qt(t.name)} TO {q(g)}")
+        for c in t.columns:  # lookup dropdowns query the target table
+            if c.lookup:
+                for g in (*t.access.read, *t.access.edit):
+                    stmts.append(f"GRANT SELECT ON {qt(c.lookup)} TO {q(g)}")
     return stmts
