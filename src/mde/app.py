@@ -233,7 +233,7 @@ def track(changed, _add, _delete, edits, orig, name, selected):
 
 
 @app.callback(Output("delete", "disabled"), Output("history", "disabled"), Input("grid", "selectedRows"))
-def selection_state(selected):
+def update_selection(selected):
     s = selection_state(len(selected or []))
     return s["delete_disabled"], s["history_disabled"]
 
