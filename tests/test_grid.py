@@ -21,6 +21,40 @@ business_key: [k]
     ]
 )
 CURRENCY, SECRET = TABLES
+CURRENCY_FK = parse_tables(
+    [
+        """
+name: currency
+access: {read: [], edit: [a]}
+columns:
+  - {name: currency_code, type: text, nullable: false}
+business_key: [currency_code]
+""",
+        """
+name: fx
+access: {read: [], edit: [a]}
+columns:
+  - {name: currency_code, type: text, nullable: false, lookup: currency}
+business_key: [currency_code]
+""",
+    ]
+)[1]
+CURRENCY_FK = parse_tables([
+    """
+name: currency
+access: {read: [], edit: [a]}
+columns:
+  - {name: currency_code, type: text, nullable: false}
+business_key: [currency_code]
+""",
+    """
+name: fx
+access: {read: [], edit: [a]}
+columns:
+  - {name: currency_code, type: text, nullable: false, lookup: currency}
+business_key: [currency_code]
+""",
+])[1]
 
 
 def test_tables_without_access_group_are_not_listed():
@@ -43,7 +77,20 @@ def test_surrogate_key_is_hidden_and_managed_columns_are_greyed():
     assert "cellClass" not in cols["description"]
     for managed in ("is_deleted", "recorded_at", "recorded_by"):
         assert cols[managed]["cellClass"] == "managed-cell"
-    assert all(c["editable"] is False for c in cols.values())
+    assert all(cols[m]["editable"] is False for m in ("is_deleted", "recorded_at", "recorded_by"))
+
+
+def test_user_columns_are_editable_but_business_key_only_on_unsaved_rows():
+    cols = {c["field"]: c for c in column_defs(CURRENCY)}
+    assert cols["description"]["editable"] == {"function": "!params.data.is_deleted"}
+    assert cols["currency_code"]["editable"] == {"function": "!!params.data._new && !params.data.is_deleted"}
+    assert all(c["editable"] is False for c in column_defs(CURRENCY, can_edit=False))
+
+
+def test_lookup_columns_use_a_dropdown_of_the_given_values():
+    cols = {c["field"]: c for c in column_defs(CURRENCY_FK, {"currency": ["EUR", "USD"]})}
+    assert cols["currency_code"]["cellEditor"] == "agSelectCellEditor"
+    assert cols["currency_code"]["cellEditorParams"] == {"values": ["EUR", "USD"]}
 
 
 def test_select_sql_hides_soft_deleted_rows_unless_asked():
@@ -51,5 +98,5 @@ def test_select_sql_hides_soft_deleted_rows_unless_asked():
     assert "WHERE NOT is_deleted" in select_sql(CURRENCY, show_deleted=False)
     assert "WHERE" not in select_sql(CURRENCY, show_deleted=True)
     assert select_sql(CURRENCY, show_deleted=True).split(" FROM ")[0] == (
-        'SELECT "currency_code", "description", "is_deleted", "recorded_at", "recorded_by"'
+        'SELECT "id", "currency_code", "description", "is_deleted", "recorded_at", "recorded_by"'
     )
