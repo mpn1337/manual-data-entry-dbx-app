@@ -110,3 +110,11 @@ def test_generated_constraint_names_over_63_chars_are_rejected():
     docs = [_doc(name="tgt"), f"name: {long_tbl}\naccess: {{read: [], edit: [g]}}\ncolumns:\n  - {{name: k, type: text, nullable: false}}\n  - {{name: {'c' * 40}, type: text, lookup: tgt}}\nbusiness_key: [k]\n"]
     with pytest.raises(ConfigError, match="63"):
         parse_tables(docs)
+
+
+def test_table_description_is_optional():
+    base = {"access": {"edit": ["e"]}, "columns": [{"name": "k", "type": "text", "nullable": False}], "business_key": ["k"]}
+    (with_desc,) = parse_tables([{**base, "name": "a", "description": "ISO currencies"}])
+    (without,) = parse_tables([{**base, "name": "b"}])
+    assert with_desc.description == "ISO currencies"
+    assert without.description is None

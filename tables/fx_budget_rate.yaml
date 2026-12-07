@@ -1,4 +1,5 @@
 name: fx_budget_rate
+description: Budget FX rates
 access:
   read: [users]
   edit: [users]

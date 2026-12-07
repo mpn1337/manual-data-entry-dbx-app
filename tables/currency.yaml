@@ -1,4 +1,5 @@
 name: currency
+description: ISO currencies
 access:
   read: [users]
   edit: [users]

@@ -11,6 +11,17 @@ def save_state(n_changes: int) -> dict[str, bool]:
     return {"save_disabled": n_changes == 0, "discard_disabled": n_changes == 0}
 
 
+def action_bar_mode(n_selected: int) -> str:
+    return "selection" if n_selected else "browse"
+
+
+def table_lock_reason(name: str, active: str | None, n_changes: int) -> str | None:
+    """Why `name` can't be opened right now, or None if it can."""
+    if n_changes and name != active:
+        return f"Locked: unsaved changes in {active}"
+    return None
+
+
 def unsaved_summary(n_changes: int) -> tuple[str, str]:
     """(text, className) for the unsaved-change indicator."""
     if n_changes:

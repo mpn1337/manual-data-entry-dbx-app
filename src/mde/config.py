@@ -96,6 +96,7 @@ class Column(BaseModel):
 class Table(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
+    description: str | None = None
     access: Access
     columns: list[Column] = Field(min_length=1)
     business_key: list[str] = Field(min_length=1)
