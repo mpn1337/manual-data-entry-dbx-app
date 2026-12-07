@@ -20,7 +20,7 @@ The database, not the app, enforces access to Managed Tables. Each Access Group 
 - `databricks_create_role('<group>', 'GROUP')` is the correct literal.
 - The `SET LOCAL app.user` trigger recorded the user's email in `changed_by`.
 - A user outside the group is rejected (`OAuth: User is not authorized`). Account-managed groups cannot be edited from the workspace.
-- App runtime Python is 3.11; 3.13 is not yet verified.
+- Python 3.13 works on the Apps runtime when the app has `pyproject.toml` + `uv.lock` and no `requirements.txt` (uv is then used; `requires-python` picks the version; `uv.lock` is mandatory).
 - Bundle database resource needs the full `projects/.../databases/<id>` path.
 - Not tested: a non-member user inside the app (single-user workspace).
 
