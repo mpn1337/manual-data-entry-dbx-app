@@ -18,6 +18,16 @@ The workspace already contains an **old, abandoned solution**: app `manual-data-
 
 Issues live in GitHub Issues. See `docs/agents/issue-tracker.md`.
 
+**Creating or editing issues requires the `mpn1337` GitHub account.** The default `mathias-nissen_twoday` account is an Enterprise Managed User and gets a 403 on this repo. `GH_TOKEN` in the environment overrides stored logins, so run `gh` for issues like this (PowerShell):
+
+```powershell
+Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+gh auth switch --user mpn1337
+gh issue create --repo mpn1337/manual-data-entry-dbx-app ...
+```
+
+Use `gh` (not the built-in issue tool, which uses the other account). Switch back with `gh auth switch --user mathias-nissen_twoday` afterwards.
+
 ### Triage labels
 
 Five canonical triage labels help route work. See `docs/agents/triage-labels.md`.
