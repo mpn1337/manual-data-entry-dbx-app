@@ -1,0 +1,15 @@
+# Connect to Lakebase as Postgres group roles using the user's own token
+
+The database, not the app, enforces access to Managed Tables. Each Access Group declared in a table's YAML becomes a Postgres group role, and the `migrate` step applies GRANTs to those roles. For each request, the app connects to Lakebase as the group role that grants the access needed. It uses the signed-in user's forwarded OAuth token (Databricks Apps on-behalf-of-user, `postgres` scope) as the password. The app's service principal owns the schema and runs `migrate` and seeding only.
+
+## Considered options
+
+- **Service principal for all access, with Access Groups checked in the app.** Simpler: one connection pool, and the documented path for Databricks Apps. We rejected it because the user's own credentials should be what grants access to data.
+- **One Postgres role per user.** We rejected it because of the cost of creating roles and GRANTs for every user, and the limit of 500 roles per branch.
+
+## Consequences
+
+- No documentation shows a forwarded user token being accepted as a Postgres password. A spike must prove that before we build on it. If it fails, we fall back to the service principal option.
+- Group roles can't use the PgBouncer pooler. Each request opens a direct, short-lived connection. That's acceptable for fewer than about 50 users.
+- `current_user` is the group role, not the person. The app sets `app.user` to the user's email for Change History, so recording who made a change relies on the app.
+- Group membership is checked at connection time. Renaming a Databricks group breaks its role, which must then be recreated.
