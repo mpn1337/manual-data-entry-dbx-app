@@ -13,3 +13,14 @@ The database, not the app, enforces access to Managed Tables. Each Access Group 
 - Group roles can't use the PgBouncer pooler. Each request opens a direct, short-lived connection. That's acceptable for fewer than about 50 users.
 - `current_user` is the group role, not the person. The app sets `app.user` to the user's email for Change History, so recording who made a change relies on the app.
 - Group membership is checked at connection time. Renaming a Databricks group breaks its role, which must then be recreated.
+
+## Spike result (issue #1, 2026-12-07)
+
+- Confirmed on Free Edition: the forwarded user token (`x-forwarded-access-token`, bundle `user_api_scopes: [postgres]`) works directly as the Postgres password on the direct endpoint, connecting as a group role (`current_user` = group).
+- `databricks_create_role('<group>', 'GROUP')` is the correct literal.
+- The `SET LOCAL app.user` trigger recorded the user's email in `changed_by`.
+- A user outside the group is rejected (`OAuth: User is not authorized`). Account-managed groups cannot be edited from the workspace.
+- App runtime Python is 3.11; 3.13 is not yet verified.
+- Bundle database resource needs the full `projects/.../databases/<id>` path.
+- Not tested: a non-member user inside the app (single-user workspace).
+
