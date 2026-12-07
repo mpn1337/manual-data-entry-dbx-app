@@ -33,6 +33,8 @@ WIDTHS = {"integer": 100, "bigint": 120, "numeric": 120, "boolean": 100, "date":
 TIMESTAMP_FORMATTER = {"function": "params.value ? String(params.value).replace('T', ' ').slice(0, 19) : ''"}
 
 CHANGED_RULE = "!!params.data._changed && params.data._changed.includes(params.colDef.field)"
+ERROR_RULE = "!!(params.data._errors && params.data._errors[params.colDef.field])"
+ERROR_TOOLTIP = "params.data && params.data._errors ? params.data._errors[params.colDef.field] : null"
 INVALID_RULE = "!!params.data._new && (params.value == null || params.value === \"\")"
 
 
@@ -54,7 +56,9 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             "field": c.name, "headerName": c.name,
             "editable": {"function": rule} if editable else False,
             "cellClass": "cell-editable" if editable else "cell-readonly",
-            "cellClassRules": {"cell-changed": CHANGED_RULE, **({} if c.nullable else {"cell-invalid": INVALID_RULE})},
+            "cellClassRules": {"cell-changed": CHANGED_RULE, "cell-error": ERROR_RULE,
+                               **({} if c.nullable else {"cell-invalid": INVALID_RULE})},
+            "tooltipValueGetter": {"function": ERROR_TOOLTIP},
             "headerTooltip": f"{c.type}{'' if c.nullable else ', required'}",
             "minWidth": WIDTHS.get(c.type, 140),
         }

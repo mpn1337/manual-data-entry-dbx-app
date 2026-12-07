@@ -112,3 +112,11 @@ def test_required_columns_flag_invalid_new_rows_and_all_user_columns_flag_change
 
 def test_role_for_prefers_edit_group_over_read_group():
     assert role_for(CURRENCY, ["finance_read", "finance_edit"]) == "finance_edit"
+
+
+def test_cells_with_a_save_error_get_a_highlight_class_and_tooltip():
+    defs = {d["field"]: d for d in column_defs(CURRENCY)}
+    d = defs["description"]
+    assert "cell-error" in d["cellClassRules"]
+    assert "_errors" in d["cellClassRules"]["cell-error"]
+    assert "_errors" in d["tooltipValueGetter"]["function"]

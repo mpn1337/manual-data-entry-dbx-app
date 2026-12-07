@@ -99,3 +99,22 @@ def test_database_errors_map_to_readable_messages():
     assert "already exists" in describe_db_error("23505", "dup").lower()
     assert "lookup" in describe_db_error("23503", "fk").lower()
     assert describe_db_error("XX000", "boom") == "Database error: boom"
+
+
+def test_row_errors_are_keyed_by_column_with_unattributable_ones_left_over():
+    from mde.edits import by_column
+    orig = {"1": row("1")}
+    current = {"1": row("1", year=2030), "new-a": row("new-a", code="GBP", year=1999)}
+    errors = validate(FX, diff(FX, orig, current), orig, LOOKUPS)
+    cols, rest = by_column(FX, errors)
+    assert set(cols["new-a"]) == {"currency_code", "year"}
+    assert "2000" in cols["new-a"]["year"]
+    assert cols["1"] == {} and any("business key" in m.lower() for m in rest["1"])
+    assert "new-a" not in rest
+
+
+def test_editing_a_cell_clears_only_its_error_mark():
+    from mde.edits import clear_cell_error
+    r = {"_errors": {"year": "bad", "rate": "bad"}}
+    assert clear_cell_error(r, "year")["_errors"] == {"rate": "bad"}
+    assert clear_cell_error({}, "year") == {}
