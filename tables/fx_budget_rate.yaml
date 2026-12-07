@@ -1,0 +1,13 @@
+name: fx_budget_rate
+access:
+  read: [users]
+  edit: [users]
+columns:
+  - {name: currency_code, type: text, nullable: false, ownership: user, lookup: currency}
+  - {name: year, type: integer, nullable: false, ownership: user, min: 2000, max: 2100}
+  - {name: rate, type: numeric, nullable: false, ownership: user, min: 0}
+  - {name: comment, type: text, ownership: user}
+business_key: [currency_code, year]
+seed:
+  - {currency_code: EUR, year: 2027, rate: 1.0, comment: Base currency}
+  - {currency_code: USD, year: 2027, rate: 1.08}

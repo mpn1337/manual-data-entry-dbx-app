@@ -1,0 +1,12 @@
+name: currency
+access:
+  read: [users]
+  edit: [users]
+columns:
+  - {name: currency_code, type: text, nullable: false, ownership: user, regex: '^[A-Z]{3}$'}
+  - {name: description, type: text, ownership: user}
+business_key: [currency_code]
+seed:
+  - {currency_code: EUR, description: Euro}
+  - {currency_code: USD, description: US dollar}
+  - {currency_code: GBP, description: Pound sterling}
