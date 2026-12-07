@@ -12,7 +12,7 @@ from flask import has_request_context, request
 
 from mde.config import load_tables
 from mde.db import fetch_history, fetch_rows, save_changes, user_groups
-from mde.edits import describe_db_error, diff
+from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import accessible_tables, column_defs, role_for
 
 TABLES = {t.name: t for t in load_tables(Path(os.environ.get("MDE_TABLES", "tables")))}
@@ -62,6 +62,7 @@ body { margin:0; }
 .managed-header { color:#7d8b9a; font-style:italic; }
 .num { font-variant-numeric:tabular-nums; }
 .cell-changed { background:var(--warn) !important; box-shadow:inset 3px 0 0 #e0a100; }
+.cell-error { background:#fdecea !important; box-shadow:inset 0 0 0 2px var(--err); }
 .cell-invalid { background:#fdecea !important; box-shadow:inset 0 0 0 1px var(--err); }
 .row-new .cell-editable { box-shadow:inset 0 -1px 0 var(--accent); }
 .row-new { background:#eef5ff; }
@@ -213,7 +214,7 @@ def track(changed, _add, _delete, edits, orig, name, selected):
 
     if trigger == "grid":
         events = changed if isinstance(changed, list) else [changed]
-        update = [mark(e["data"]) for e in events if e and e.get("data")]
+        update = [mark(clear_cell_error(e["data"], e.get("colId"))) for e in events if e and e.get("data")]
     elif trigger == "add":
         row = {"_key": "new-" + uuid.uuid4().hex, "_new": True, "id": None, "is_deleted": False,
                **{c.name: None for c in table.columns}}
@@ -251,6 +252,7 @@ def summarize(edits, orig, name, visible):
 
 
 @app.callback(Output("status", "children"), Output("reload", "data"),
+              Output("grid", "rowTransaction", allow_duplicate=True),
               Input("save", "n_clicks"), State("edits", "data"), State("orig", "data"), State("table", "value"),
               State("reload", "data"),
               running=[(Output("save", "disabled"), True, False), (Output("discard", "disabled"), True, False),
@@ -259,23 +261,30 @@ def summarize(edits, orig, name, visible):
 def save(_n, edits, orig, name, reload):
     ctx = _context(name)
     if ctx is None:
-        return html.Div("No access.", className="notice err"), no_update
+        return html.Div("No access.", className="notice err"), no_update, no_update
     token, email, table, role = ctx
     try:
         errors = save_changes(table, TABLES, role, token, email, orig or {}, edits or {})
     except psycopg.Error as e:
-        return html.Div(f"Nothing was saved. Your edits are kept. {_db_message(e)}", className="notice err"), no_update
+        return html.Div(f"Nothing was saved. Your edits are kept. {_db_message(e)}", className="notice err"), no_update, no_update
     if errors:
+        cols, rest = by_column(table, errors)
+        marked = [{**row, "_errors": cols.get(key, {})} for key, row in (edits or {}).items()]
         items = []
-        for key, msgs in errors.items():
+        for key, msgs in rest.items():
             row = (edits or {}).get(key, {})
             label = ", ".join(str(row.get(k)) for k in table.business_key) if row else "batch"
             items += [html.Li(f"{label}: {m}") for m in msgs]
-        return html.Div([html.B("Nothing was saved. Your edits are kept."), html.Ul(items)],
-                        className="notice err"), no_update
+        n = sum(len(c) for c in cols.values())
+        body = [html.B("Nothing was saved. Your edits are kept.")]
+        if n:
+            body.append(html.Div(f"{n} cell(s) are marked in the grid; hover a marked cell for the reason."))
+        if items:
+            body.append(html.Ul(items))
+        return html.Div(body, className="notice err"), no_update, ({"update": marked} if marked else no_update)
     cs = diff(table, orig or {}, edits or {})
     n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
-    return html.Div(f"Saved {n} change(s).", className="notice ok"), (reload or 0) + 1
+    return html.Div(f"Saved {n} change(s).", className="notice ok"), (reload or 0) + 1, no_update
 
 
 @app.callback(Output("history-panel", "children"),
