@@ -1,5 +1,5 @@
 from mde.config import parse_tables
-from mde.state import changed_columns, save_state, selection_state, unsaved_summary
+from mde.state import action_bar_mode, changed_columns, table_lock_reason, save_state, selection_state, unsaved_summary
 
 (TABLE,) = parse_tables(
     [
@@ -41,3 +41,16 @@ def test_changed_columns_lists_user_columns_that_differ_from_the_saved_row():
 
 def test_changed_columns_is_empty_for_unsaved_rows():
     assert changed_columns(TABLE, {"currency_code": "EUR", "description": "x"}, None) == []
+
+
+def test_action_bar_shows_selection_mode_only_when_rows_are_selected():
+    assert action_bar_mode(0) == "browse"
+    assert action_bar_mode(1) == "selection"
+    assert action_bar_mode(4) == "selection"
+
+
+def test_other_tables_are_locked_only_while_changes_are_unsaved():
+    assert table_lock_reason("fx", "currency", 2) == "Locked: unsaved changes in currency"
+    assert table_lock_reason("currency", "currency", 2) is None
+    assert table_lock_reason("fx", "currency", 0) is None
+

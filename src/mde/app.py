@@ -1,4 +1,4 @@
-"""Dash app: read-only spreadsheet workbench (layout A)."""
+﻿"""Dash app: read-only spreadsheet workbench (layout A)."""
 
 import os
 import uuid
@@ -14,7 +14,8 @@ from mde.config import load_tables
 from mde.db import fetch_history, fetch_rows, save_changes, user_groups
 from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import accessible_tables, column_defs, role_for
-from mde.state import changed_columns, save_state, selection_state, unsaved_summary
+from mde.state import (action_bar_mode, changed_columns, save_state, selection_state, table_lock_reason,
+                       unsaved_summary)
 
 TABLES = {t.name: t for t in load_tables(Path(os.environ.get("MDE_TABLES", "tables")))}
 
@@ -22,40 +23,47 @@ app = dash.Dash(__name__, title="Manual data entry v2", suppress_callback_except
 server = app.server
 
 CSS = """
-:root { --ink:#1f2933; --mute:#6b7785; --line:#e3e7ec; --accent:#1f5fbf; --warn:#fff3c4; --err:#b42318; --ok:#157347; }
+:root { --ink:#1f2933; --mute:#667085; --line:#e3e7ec; --accent:#1f5fbf; --warn:#fff3c4; --err:#b42318; --ok:#157347; --bg:#f6f8fa; }
 body { margin:0; }
 .va { display:flex; font-family:"Segoe UI",system-ui,sans-serif; font-size:14px; color:var(--ink); height:100vh; }
-.va-side { width:216px; background:#17222e; color:#cbd5e0; padding:16px 8px; display:flex; flex-direction:column; flex-shrink:0; }
-.va-side h3 { margin:0 8px 16px; color:#fff; font-size:15px; font-weight:600; }
-.side-label { margin:0 8px 6px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#7d8b9a; }
-.nav { display:flex; flex-direction:column; gap:2px; flex:1; }
-.nav label { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:4px; cursor:pointer; border-left:3px solid transparent; }
-.nav label:hover { background:#223142; }
+.va-side { width:250px; background:var(--bg); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:6px; flex-shrink:0; overflow:auto; }
+.va-side h3 { margin:0 8px 8px; font-size:15px; font-weight:600; }
+.side-label { margin:8px 8px 2px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
+.nav { display:flex; flex-direction:column; gap:6px; flex:1; }
+.nav label { display:block; padding:9px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+.nav label:hover { background:#fff; border-color:var(--line); }
 .nav input { display:none; }
-.nav label::before { content:"\\25A6"; font-size:14px; color:#7d8b9a; }
-.nav label:has(input:checked) { background:#2a3d52; color:#fff; border-left-color:#5aa0ff; }
-.nav label:has(input:checked)::before { color:#5aa0ff; }
-.nav label:has(input:disabled) { opacity:.4; cursor:not-allowed; }
-.side-user { margin:8px; font-size:12px; color:#7d8b9a; overflow:hidden; text-overflow:ellipsis; }
-.va-main { flex:1; padding:16px 24px; overflow:auto; background:#fff; min-width:0; }
-.toolbar { display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-.toolbar h2 { margin:0 16px 0 0; font-size:20px; font-weight:600; }
-.btn { font:inherit; padding:6px 12px; border:1px solid #c5ccd4; background:#fff; border-radius:4px; cursor:pointer; color:var(--ink); }
+.nav-name { display:block; font-weight:600; }
+.nav-desc { display:block; font-size:12px; color:var(--mute); }
+.nav-lock { display:block; font-size:11px; color:#8a5a00; }
+.nav label:has(input:checked) { background:#fff; border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.nav label:has(input:checked) .nav-name { color:var(--accent); }
+.nav label:has(input:disabled) { background:#eef0f2; cursor:not-allowed; }
+.nav label:has(input:disabled) .nav-name { color:#59636e; }
+.side-user { margin:8px; font-size:12px; color:var(--mute); overflow:hidden; text-overflow:ellipsis; }
+.va-main { flex:1; display:flex; flex-direction:column; min-width:0; background:#fff; overflow:auto; }
+.page-head { display:flex; align-items:center; gap:12px; padding:16px 24px; border-bottom:1px solid var(--line); }
+.page-head h2 { margin:0; font-size:20px; font-weight:600; }
+.action-bar { display:flex; align-items:center; gap:8px; padding:10px 24px; min-height:52px; }
+.action-bar.selection { background:#eaf2ff; }
+.grow { flex:1; }
+.grid-wrap { padding:0 24px 16px; }
+.btn { font:inherit; padding:6px 12px; border:1px solid #c5ccd4; background:#fff; border-radius:6px; cursor:pointer; color:var(--ink); }
 .btn:hover:not(:disabled) { background:#f2f5f8; }
 .btn:disabled { opacity:.45; cursor:not-allowed; }
 .btn-primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 .btn-primary:hover:not(:disabled) { background:#184f9f; }
 .btn-danger { color:var(--err); }
-.sep { width:1px; height:22px; background:var(--line); margin:0 4px; }
 .save-state { font-size:13px; color:var(--mute); padding:0 4px; }
 .save-state.dirty { color:#8a5a00; font-weight:600; }
 .save-state.dirty::before { content:"\\25CF "; color:#e0a100; }
 .showdel { display:flex; align-items:center; gap:6px; color:var(--mute); }
 .muted { color:var(--mute); font-size:12px; }
-.notice { margin-top:10px; padding:8px 12px; border-radius:4px; font-size:13px; border-left:3px solid; }
+.notice { margin:10px 24px 0; padding:8px 12px; border-radius:4px; font-size:13px; border-left:3px solid; }
 .notice.ok { background:#e8f5ee; color:var(--ok); border-color:var(--ok); }
 .notice.err { background:#fdecea; color:var(--err); border-color:var(--err); }
 .notice ul { margin:4px 0 0; padding-left:18px; }
+#msg, #history-panel { padding:0 24px; }
 .ag-theme-quartz { --ag-font-size:13px; --ag-grid-size:5px; --ag-header-background-color:#f6f8fa; }
 .cell-editable { background:#fff; }
 .cell-readonly, .managed-cell { background:#f6f7f9; color:#5f6b78; }
@@ -91,7 +99,7 @@ GRID_OPTIONS = {
     "rowSelection": "multiple",
     "suppressRowClickSelection": True,
     "rowClassRules": {"row-new": "!!params.data._new", "row-deleted": "!!params.data.is_deleted"},
-    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use “+ Add row” to create the first one.</div>",
+    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use â€œ+ Add rowâ€ to create the first one.</div>",
     "tooltipShowDelay": 300,
 }
 BEFORE_UNLOAD = """
@@ -100,6 +108,20 @@ function(count) {
   return window.dash_clientside.no_update;
 }
 """
+
+
+def _options(names, active, n_changes) -> list[dict]:
+    options = []
+    for name in names:
+        lock = table_lock_reason(name, active, n_changes)
+        desc = TABLES[name].description
+        label = html.Span([
+            html.Span(name, className="nav-name"),
+            html.Span(desc, className="nav-desc") if desc else None,
+            html.Span(lock, className="nav-lock") if lock else None,
+        ])
+        options.append({"label": label, "value": name, "disabled": lock is not None})
+    return options
 
 
 def layout():
@@ -116,27 +138,38 @@ def layout():
         html.Aside(className="va-side", children=[
             html.H3("Data entry"),
             html.Div("Tables", className="side-label"),
-            dcc.RadioItems(id="table", options=names, value=names[0] if names else None, className="nav"),
+            dcc.RadioItems(id="table", options=_options(visible, names[0] if names else None, 0),
+                           value=names[0] if names else None, className="nav"),
             html.Div(f"Signed in as {email}", className="side-user"),
         ]),
         html.Main(className="va-main", children=[
-            html.Div(className="toolbar", children=[
+            html.Div(className="page-head", children=[
                 html.H2(id="title"),
-                html.Button("+ Add row", id="add", className="btn btn-primary"),
-                html.Button("Delete selected", id="delete", className="btn btn-danger", disabled=True),
-                html.Button("History", id="history", className="btn", disabled=True),
-                html.Div(className="sep"),
+                html.Div(className="grow"),
                 html.Span(id="count", className="save-state", children="No unsaved changes"),
                 html.Button("Discard", id="discard", className="btn", disabled=True),
                 html.Button("Save", id="save", className="btn btn-primary", disabled=True),
-                html.Div(style={"flex": 1}),
-                dcc.Checklist(id="showdel", className="showdel", options=[{"label": " Show deleted rows", "value": "y"}],
-                              value=[]),
             ]),
-            dag.AgGrid(id="grid", rowData=[], columnDefs=[], dashGridOptions=GRID_OPTIONS,
-                       defaultColDef={"resizable": True, "sortable": True, "filter": True, "tooltipShowDelay": 300},
-                       columnSize="autoSize", columnSizeOptions={"skipHeader": False},
-                       className="ag-theme-quartz", style={"height": "65vh", "width": "100%"}),
+            html.Div(id="action-bar", className="action-bar", children=[
+                html.Div(id="browse-actions", style={"display": "contents"}, children=[
+                    html.Button("+ Add row", id="add", className="btn btn-primary"),
+                    html.Div(className="grow"),
+                    dcc.Checklist(id="showdel", className="showdel",
+                                  options=[{"label": " Show deleted rows", "value": "y"}], value=[]),
+                ]),
+                html.Div(id="selection-actions", style={"display": "none"}, children=[
+                    html.B(id="selected-count"),
+                    html.Button("Delete", id="delete", className="btn btn-danger", disabled=True),
+                    html.Button("History", id="history", className="btn", disabled=True),
+                    html.Button("Clear", id="clear", className="btn"),
+                ]),
+            ]),
+            html.Div(className="grid-wrap", children=[
+                dag.AgGrid(id="grid", rowData=[], columnDefs=[], dashGridOptions=GRID_OPTIONS,
+                           defaultColDef={"resizable": True, "sortable": True, "filter": True, "tooltipShowDelay": 300},
+                           columnSize="autoSize", columnSizeOptions={"skipHeader": False},
+                           className="ag-theme-quartz", style={"height": "calc(100vh - 190px)", "width": "100%"}),
+            ]),
             html.Div(id="msg", className="muted", style={"marginTop": "6px"}),
             html.Div(id="status"),
             html.Div(id="history-panel"),
@@ -232,10 +265,22 @@ def track(changed, _add, _delete, edits, orig, name, selected):
     return edits, (tx if tx else no_update)
 
 
-@app.callback(Output("delete", "disabled"), Output("history", "disabled"), Input("grid", "selectedRows"))
+@app.callback(Output("delete", "disabled"), Output("history", "disabled"), Output("browse-actions", "style"),
+              Output("selection-actions", "style"), Output("action-bar", "className"),
+              Output("selected-count", "children"), Input("grid", "selectedRows"))
 def update_selection(selected):
-    s = selection_state(len(selected or []))
-    return s["delete_disabled"], s["history_disabled"]
+    n = len(selected or [])
+    s = selection_state(n)
+    selecting = action_bar_mode(n) == "selection"
+    return (s["delete_disabled"], s["history_disabled"],
+            {"display": "none"} if selecting else {"display": "contents"},
+            {"display": "contents"} if selecting else {"display": "none"},
+            "action-bar selection" if selecting else "action-bar", f"{n} selected")
+
+
+@app.callback(Output("grid", "deselectAll"), Input("clear", "n_clicks"), prevent_initial_call=True)
+def clear_selection(_n):
+    return True
 
 
 @app.callback(Output("count", "children"), Output("count", "data-count"), Output("save", "disabled"),
@@ -247,7 +292,7 @@ def summarize(edits, orig, name, visible):
     if table is not None and edits:
         cs = diff(table, orig or {}, edits)
         n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
-    options = [{"label": v, "value": v, "disabled": n > 0 and v != name} for v in visible or []]
+    options = _options(visible or [], name, n)
     text, class_name = unsaved_summary(n)
     s = save_state(n)
     return text, n, s["save_disabled"], s["discard_disabled"], options, class_name
@@ -258,7 +303,7 @@ def summarize(edits, orig, name, visible):
               Input("save", "n_clicks"), State("edits", "data"), State("orig", "data"), State("table", "value"),
               State("reload", "data"),
               running=[(Output("save", "disabled"), True, False), (Output("discard", "disabled"), True, False),
-                       (Output("save", "children"), "Saving…", "Save")],
+                       (Output("save", "children"), "Savingâ€¦", "Save")],
               prevent_initial_call=True)
 def save(_n, edits, orig, name, reload):
     ctx = _context(name)
