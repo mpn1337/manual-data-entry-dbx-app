@@ -1,4 +1,4 @@
-﻿"""Dash app: read-only spreadsheet workbench (layout A)."""
+"""Dash app: read-only spreadsheet workbench."""
 
 import os
 import uuid
@@ -99,7 +99,7 @@ GRID_OPTIONS = {
     "rowSelection": "multiple",
     "suppressRowClickSelection": True,
     "rowClassRules": {"row-new": "!!params.data._new", "row-deleted": "!!params.data.is_deleted"},
-    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use â€œ+ Add rowâ€ to create the first one.</div>",
+    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use “+ Add row” to create the first one.</div>",
     "tooltipShowDelay": 300,
 }
 BEFORE_UNLOAD = """
@@ -138,7 +138,7 @@ def layout():
         html.Aside(className="va-side", children=[
             html.H3("Data entry"),
             html.Div("Tables", className="side-label"),
-            dcc.RadioItems(id="table", options=_options(visible, names[0] if names else None, 0),
+            dcc.RadioItems(id="table", options=_options(names, names[0] if names else None, 0),
                            value=names[0] if names else None, className="nav"),
             html.Div(f"Signed in as {email}", className="side-user"),
         ]),
@@ -303,7 +303,7 @@ def summarize(edits, orig, name, visible):
               Input("save", "n_clicks"), State("edits", "data"), State("orig", "data"), State("table", "value"),
               State("reload", "data"),
               running=[(Output("save", "disabled"), True, False), (Output("discard", "disabled"), True, False),
-                       (Output("save", "children"), "Savingâ€¦", "Save")],
+                       (Output("save", "children"), "Saving…", "Save")],
               prevent_initial_call=True)
 def save(_n, edits, orig, name, reload):
     ctx = _context(name)
