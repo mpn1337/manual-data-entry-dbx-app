@@ -57,6 +57,15 @@ def fetch_rows(table: Table, role: str, token: str, email: str, show_deleted: bo
             return rows, lookup_values(conn, table, tables or {})
 
 
+def fetch_history(table: Table, row_id: int, role: str, token: str) -> list[dict]:
+    from mde.history import HISTORY_SQL, history_lines
+
+    with connect(role, token) as conn:
+        cur = conn.execute(HISTORY_SQL, (table.name, row_id))
+        names = [d.name for d in cur.description]
+        return history_lines([dict(zip(names, r)) for r in cur.fetchall()])
+
+
 def save_changes(table: Table, tables: dict[str, Table], role: str, token: str, email: str,
                  orig: dict[str, dict], current: dict[str, dict]) -> dict[str, list[str]]:
     """Validate and Save pending edits all-or-nothing. Returns per-row errors; empty means saved."""

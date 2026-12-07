@@ -10,7 +10,7 @@ from dash import Input, Output, State, callback_context, dcc, html, no_update
 from flask import has_request_context, request
 
 from mde.config import load_tables
-from mde.db import fetch_rows, save_changes, user_groups
+from mde.db import fetch_history, fetch_rows, save_changes, user_groups
 from mde.edits import diff
 from mde.grid import accessible_tables, column_defs, role_for
 
@@ -80,7 +80,7 @@ def layout():
         html.Main(className="va-main", children=[
             html.Div(className="toolbar", children=[
                 html.H2(id="title"),
-                html.Button("Add row", id="add"), html.Button("Delete selected", id="delete"),
+                html.Button("Add row", id="add"), html.Button("Delete selected", id="delete"), html.Button("History", id="history"),
                 html.Button("Discard", id="discard", disabled=True), html.Button("Save", id="save", disabled=True),
                 html.Span(id="count", children="No unsaved changes"),
                 html.Div(style={"flex": 1}),
@@ -91,6 +91,7 @@ def layout():
                        className="ag-theme-quartz", style={"height": "65vh", "width": "100%"}),
             html.Div(id="msg", className="muted"),
             html.Div(id="status"),
+            html.Div(id="history-panel"),
         ]),
     ])
 
@@ -205,6 +206,30 @@ def save(_n, edits, orig, name, reload):
         return html.Div([html.B("Nothing was saved. Your edits are kept."), html.Ul(items)],
                         className="error"), no_update
     return "Saved.", (reload or 0) + 1
+
+
+@app.callback(Output("history-panel", "children"),
+              Input("history", "n_clicks"), Input("table", "value"), Input("reload", "data"),
+              State("grid", "selectedRows"), prevent_initial_call=True)
+def show_history(_n, name, _reload, selected):
+    if callback_context.triggered_id != "history":
+        return None
+    ctx = _context(name)
+    if ctx is None:
+        return html.Div("No access.", className="error")
+    rows = [r for r in selected or [] if not r.get("_new")]
+    if len(rows) != 1:
+        return html.Div("Select exactly one saved row to see its Change History.", className="muted")
+    token, _email, table, role = ctx
+    lines = fetch_history(table, int(rows[0]["id"]), role, token)
+    if not lines:
+        return html.Div("No Change History for this row.", className="muted")
+    cols = ("changed_at", "changed_by", "operation", "column", "old", "new")
+    return html.Div([
+        html.H4("Change History"),
+        html.Table([html.Thead(html.Tr([html.Th(c) for c in cols])),
+                    html.Tbody([html.Tr([html.Td(l[c]) for c in cols]) for l in lines])]),
+    ])
 
 
 if __name__ == "__main__":
