@@ -74,7 +74,8 @@ def test_role_for_picks_a_group_the_user_belongs_to_or_none():
 def test_surrogate_key_is_hidden_and_managed_columns_are_greyed():
     cols = {c["field"]: c for c in column_defs(CURRENCY)}
     assert list(cols) == ["currency_code", "description", "is_deleted", "recorded_at", "recorded_by"]
-    assert "cellClass" not in cols["description"]
+    assert cols["description"]["cellClass"] == "cell-editable"
+    assert cols["is_deleted"]["hide"] is True
     for managed in ("is_deleted", "recorded_at", "recorded_by"):
         assert cols[managed]["cellClass"] == "managed-cell"
     assert all(cols[m]["editable"] is False for m in ("is_deleted", "recorded_at", "recorded_by"))
