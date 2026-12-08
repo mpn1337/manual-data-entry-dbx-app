@@ -229,3 +229,48 @@ def test_change_history_gets_import_batch_column_and_trigger_records_it():
     out = sql(CURRENCY, FX)
     assert "ADD COLUMN IF NOT EXISTS import_batch_id text" in out
     assert "current_setting('app.import_batch', true)" in out
+
+
+def test_column_rename_with_renamed_from_keeps_data():
+    existing = existing_currency()
+    doc = CURRENCY.replace("{name: description, type: text}", "{name: label, type: text, renamed_from: description}")
+    out = sql(doc, existing=existing)
+    assert 'RENAME COLUMN "description" TO "label"' in out
+    assert "DROP COLUMN" not in out and 'ADD COLUMN "label"' not in out
+    assert "RENAME COLUMN" not in sql(doc, existing=_renamed(existing))
+
+
+def _renamed(existing):
+    cols = dict(existing["currency"])
+    cols["label"] = cols.pop("description")
+    return {"currency": cols}
+
+
+def test_column_rename_without_renamed_from_is_drop_plus_add():
+    doc = CURRENCY.replace("{name: description, type: text}", "{name: label, type: text}")
+    out = sql(doc, existing=existing_currency())
+    assert 'DROP COLUMN "description"' in out and 'ADD COLUMN "label" text' in out
+    assert "RENAME" not in out
+
+
+def test_table_rename_with_renamed_from_keeps_data_and_lookups():
+    existing = existing_currency()
+    existing["fx"] = {"id": ("bigint", False), "currency_code": ("text", False), "year": ("integer", False)}
+    doc = CURRENCY.replace("name: currency\n", "name: money\nrenamed_from: currency\n")
+    fx = FX.replace("lookup: currency", "lookup: money")
+    out = sql(doc, fx, existing=existing)
+    assert 'ALTER TABLE "data_entry"."currency" RENAME TO "money"' in out
+    assert 'DROP TRIGGER IF EXISTS "trg_currency_history" ON "data_entry"."money"' in out
+    assert "SET table_name = 'money' WHERE table_name = 'currency'" in out
+    assert "DROP TABLE" not in out and 'CREATE TABLE "data_entry"' not in out
+    assert "RENAME TO" not in sql(doc, fx, existing=_after_table_rename(existing))
+
+
+def _after_table_rename(existing):
+    return {"money": existing["currency"], "fx": existing["fx"]}
+
+
+def test_table_rename_without_renamed_from_is_drop_plus_create():
+    out = sql(CURRENCY.replace("name: currency\n", "name: money\n"), existing=existing_currency())
+    assert 'DROP TABLE IF EXISTS "data_entry"."currency" CASCADE' in out
+    assert 'CREATE TABLE "data_entry"."money"' in out and "RENAME TO" not in out

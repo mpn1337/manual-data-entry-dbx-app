@@ -106,7 +106,13 @@ class _NoData:
 def _check_existing(t: Table, existing: dict[str, tuple[str, bool]], data: DataProbe) -> list[str]:
     wanted = {c.name: c for c in t.columns}
     system = {"id", "is_deleted", "recorded_at", "recorded_by"}
-    stmts = [
+    stmts = []
+    existing = dict(existing)
+    for c in t.columns:  # renamed_from keeps the data; without it a rename is drop plus add
+        if c.name not in existing and c.renamed_from in existing:
+            stmts.append(f"ALTER TABLE {qt(t.name)} RENAME COLUMN {q(c.renamed_from)} TO {q(c.name)}")
+            existing[c.name] = existing.pop(c.renamed_from)
+    stmts += [
         f"ALTER TABLE {qt(t.name)} DROP COLUMN {q(name)}"
         for name in existing
         if name not in wanted and name not in system
@@ -182,15 +188,43 @@ def _role(group: str) -> str:
     )
 
 
+def _table_renames(tables: list[Table], existing: ExistingSchema) -> dict[str, Table]:
+    """Old table name -> configured table, for tables renamed with renamed_from."""
+    return {
+        t.renamed_from: t for t in tables if t.renamed_from and t.name not in existing and t.renamed_from in existing
+    }
+
+
+def _rename_table(old: str, t: Table, existing: dict[str, tuple[str, bool]]) -> list[str]:
+    """Rename in place, moving the history trigger, Lookup constraints and Change History with it."""
+    trigger = q("trg_" + old + "_history")
+    stmts = [
+        f"ALTER TABLE {qt(old)} RENAME TO {q(t.name)}",
+        f"DROP TRIGGER IF EXISTS {trigger} ON {qt(t.name)}",
+        f"UPDATE {qt('change_history')} SET table_name = {lit(t.name)} WHERE table_name = {lit(old)}",
+    ]
+    for c in t.columns:
+        source = c.name if c.name in existing else c.renamed_from
+        if c.lookup and source in existing:
+            old_fk, new_fk = f"fk_{old}_{source}", f"fk_{t.name}_{c.name}"
+            stmts.append(
+                f"DO $mde_fk$ BEGIN IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = {lit(old_fk)}) "
+                f"THEN ALTER TABLE {qt(t.name)} RENAME CONSTRAINT {q(old_fk)} TO {q(new_fk)}; END IF; END $mde_fk$"
+            )
+    return stmts
+
+
 def _dropped_tables(
     tables: list[Table], existing: ExistingSchema, lookups: Iterable[tuple[str, str, str]]
 ) -> list[str]:
     by_name = {t.name: t for t in tables}
-    dropped = sorted(n for n in existing if n not in by_name and n != "change_history")
+    renamed = _table_renames(tables, existing)
+    dropped = sorted(n for n in existing if n not in by_name and n not in renamed and n != "change_history")
     for table, column, target in lookups:  # (table, column, looked-up table) foreign keys in the database
         if target not in dropped or table in dropped:
             continue
-        survives = table in by_name and column in by_name[table].column_map
+        current = by_name.get(table) or renamed.get(table)
+        survives = current is not None and any(column in (c.name, c.renamed_from) for c in current.columns)
         if survives:
             raise DestructiveChangeError(
                 f"table '{target}': cannot drop, '{table}.{column}' looks it up; remove the lookup first"
@@ -224,8 +258,15 @@ def plan(
     stmts += [f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
     stmts += [f"DROP TABLE IF EXISTS {qt(name)} CASCADE" for name in dropped]
 
+    renamed = _table_renames(tables, existing)
+    for old, t in renamed.items():
+        stmts += _rename_table(old, t, existing[old])
+    from_old = {t.name: old for old, t in renamed.items()}
+
     for t in tables:
-        if t.name in existing:
+        if t.name in from_old:
+            stmts += _check_existing(t, existing[from_old[t.name]], data)
+        elif t.name in existing:
             stmts += _check_existing(t, existing[t.name], data)
         else:
             stmts.append(_create_table(t))
