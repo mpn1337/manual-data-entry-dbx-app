@@ -101,6 +101,22 @@ def test_lookup_columns_use_a_dropdown_of_the_given_values():
     assert cols["currency_code"]["cellEditorParams"] == {"values": ["EUR", "USD"]}
 
 
+def test_lookup_headers_are_tagged_and_tooltip_names_the_target():
+    tables = parse_tables(
+        [
+            "name: currency\naccess: {read: [], edit: [a]}\n"
+            "columns:\n  - {name: currency_code, type: text, nullable: false}\nbusiness_key: [currency_code]\n",
+            "name: fx\naccess: {read: [], edit: [a]}\n"
+            "columns:\n  - {name: currency_code, type: text, nullable: false, lookup: currency}\n"
+            "business_key: [currency_code]\n",
+        ]
+    )
+    cols = {c["field"]: c for c in column_defs(tables[1], tables={t.name: t for t in tables})}
+    d = cols["currency_code"]
+    assert d["headerClass"] == ["header-business-key", "header-tag-bk", "header-tag-fk"]
+    assert d["headerTooltip"].startswith("Lookup → currency.currency_code · Business key (immutable)")
+
+
 def test_select_sql_hides_soft_deleted_rows_unless_asked():
     assert 'FROM "data_entry"."currency"' in select_sql(CURRENCY, show_deleted=True)
     assert "WHERE NOT is_deleted" in select_sql(CURRENCY, show_deleted=False)

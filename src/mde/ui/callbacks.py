@@ -90,7 +90,7 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         
         return (
             rows,
-            column_defs(table, lookups, can_edit),
+            column_defs(table, lookups, can_edit, tables),
             table.name,
             "",
             {r["_key"]: r for r in rows},
