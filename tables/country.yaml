@@ -1,0 +1,13 @@
+name: country
+description: Countries and their currency
+access:
+  read: [users]
+  edit: [users, admins]
+columns:
+  - {name: country_code, type: text, nullable: false, ownership: user, regex: '^[A-Z]{2}$'}
+  - {name: name, type: text, nullable: false, ownership: user, default: ''}
+  - {name: currency_code, type: text, ownership: user, lookup: currency}
+business_key: [country_code]
+seed:
+  - {country_code: DE, name: Germany, currency_code: EUR}
+  - {country_code: US, name: United States, currency_code: USD}

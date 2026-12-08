@@ -6,6 +6,7 @@ access:
 columns:
   - {name: currency_code, type: text, nullable: false, ownership: user, regex: '^[A-Z]{3}$'}
   - {name: description, type: text, ownership: user}
+  - {name: symbol, type: text, ownership: user}
 business_key: [currency_code]
 seed:
   - {currency_code: EUR, description: Euro}
