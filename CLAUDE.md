@@ -51,3 +51,7 @@ Five canonical triage labels help route work. See `docs/agents/triage-labels.md`
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Coding standards
+
+Follow `CODING_STANDARDS.md` for structure, dependency rules and conventions. Run `uv run ruff check src tests` and `uv run pytest` before deploying.
