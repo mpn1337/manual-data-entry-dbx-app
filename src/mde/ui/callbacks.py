@@ -45,10 +45,11 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         Input("showdel", "value"),
         Input("discard", "n_clicks"),
         Input("reload", "data"),
+        Input("url", "search"),
         prevent_initial_call="initial_duplicate",
         allow_duplicate=True,
     )
-    def load(name, showdel, _discard, _reload):
+    def load(name, showdel, _discard, _reload, search: str):
         ctx = table_context(tables, name)
         if ctx is None:
             return [], [], "", "No table selected or no access.", {}, {}
@@ -59,9 +60,17 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             return [], [], table.name, f"Could not load {table.name}: {_db_message(e)}", {}, {}
         rows = [_prepare(r) for r in rows]
         can_edit = role in table.access.edit
+        
+        # Extract variant from URL search params for prototype
+        variant = "current"  # default to production
+        if search and search.startswith("?"):
+            from urllib.parse import parse_qs
+            params = parse_qs(search[1:])
+            variant = params.get("variant", ["current"])[0]
+        
         return (
             rows,
-            column_defs(table, lookups, can_edit),
+            column_defs(table, lookups, can_edit, variant),
             table.name,
             f"{len(rows)} row(s)",
             {r["_key"]: r for r in rows},

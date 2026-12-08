@@ -38,12 +38,33 @@ ERROR_TOOLTIP = "params.data && params.data._errors ? params.data._errors[params
 INVALID_RULE = '!!params.data._new && (params.value == null || params.value === "")'
 
 
-def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True) -> list[dict]:
+def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True, variant: str = "current") -> list[dict]:
     """ag-grid column definitions. The Surrogate Key (id) is omitted; system-managed columns are read-only.
 
     Behaviour comes from column metadata (managed_by / editable). The Business Key is editable only on unsaved
     rows; Lookup columns get a dropdown of `lookups[target]`.
+    
+    Args:
+        table: Table configuration
+        lookups: Optional dict of lookup values keyed by lookup name
+        can_edit: Whether editing is enabled
+        variant: "current" (production), "A", "B", "C" (prototype variants). Only "current" is used in production.
     """
+    if variant in ("A", "B", "C"):
+        # Delegate to prototype module when testing variants
+        from mde.ui.prototype_column_styling import (
+            column_defs_variant_a,
+            column_defs_variant_b,
+            column_defs_variant_c,
+        )
+        if variant == "A":
+            return column_defs_variant_a(table, variant, lookups, can_edit)
+        elif variant == "B":
+            return column_defs_variant_b(table, variant, lookups, can_edit)
+        elif variant == "C":
+            return column_defs_variant_c(table, variant, lookups, can_edit)
+    
+    # Production version (unchanged)
     lookups = lookups or {}
     defs = []
     for c in table.columns:

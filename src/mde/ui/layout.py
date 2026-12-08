@@ -5,6 +5,7 @@ from dash import dcc, html
 
 from mde.config import Table
 from mde.state import table_lock_reason
+from mde.ui.prototype_switcher import prototype_switcher
 
 GRID_OPTIONS = {
     "getRowId": "params.data._key",
@@ -121,6 +122,7 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
             dcc.Store(id="edits", data={}),
             dcc.Store(id="reload", data=0),
             dcc.Store(id="visible", data=names),
+            dcc.Location(id="url"),
             html.Div(id="beforeunload", style={"display": "none"}),
             sidebar(tables, names, email),
             html.Main(
@@ -134,5 +136,6 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
                     html.Div(id="history-panel"),
                 ],
             ),
+            prototype_switcher(),
         ],
     )
