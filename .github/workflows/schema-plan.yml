@@ -1,0 +1,48 @@
+name: Schema plan
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths: ["tables/**", "src/mde/**", ".github/workflows/schema-plan.yml"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - name: Export base tables
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          git archive "origin/${{ github.base_ref }}" tables 2>/dev/null | tar -x -C "$RUNNER_TEMP/base" || true
+      - name: Build plan
+        id: plan
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set +e
+          uv run python -m mde.ci_plan --base "$RUNNER_TEMP/base/tables" --head tables \
+            --labels "$LABELS" --output "$RUNNER_TEMP/plan.md"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Post or update plan comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.body | startswith("<!-- schema-plan -->"))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/plan.md"
+          else
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/plan.md"
+          fi
+      - name: Gate
+        if: steps.plan.outputs.status != '0'
+        run: exit 1

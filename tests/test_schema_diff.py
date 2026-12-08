@@ -73,3 +73,14 @@ def test_dropping_a_looked_up_table_is_refused():
 def test_table_rename_keeps_data():
     new = BASE.replace("name: currency", "name: money\nrenamed_from: currency")
     assert kinds([BASE], [new]) == {("additive", "money", None)}
+
+
+def test_gate_requires_label_for_destructive_and_fails_refused():
+    from mde.schema_diff import SchemaChange, gate
+
+    drop = [SchemaChange("destructive", "t", "c", "drop column 'c' and its data")]
+    assert gate(drop, set())
+    assert gate(drop, {"destructive-change"}) == []
+    refused = [SchemaChange("refused", "t", "c", "NOT NULL column 'c' needs an explicit default")]
+    assert gate(refused, {"destructive-change"})
+    assert gate([], set()) == []

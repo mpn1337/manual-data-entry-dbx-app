@@ -95,3 +95,11 @@ def render_plan(changes: list[SchemaChange]) -> str:
             target = ch.table if ch.column is None else f"{ch.table}.{ch.column}"
             lines.append(f"- **{marks[kind]}** `{target}`: {ch.description}")
     return "\n".join(lines)
+
+
+def gate(changes: list[SchemaChange], labels: set[str]) -> list[str]:
+    """Reasons the PR must fail CI: refused changes, or Destructive Changes without the label."""
+    problems = [f"refused: {c.description}" for c in changes if c.kind == "refused"]
+    if any(c.kind == "destructive" for c in changes) and "destructive-change" not in labels:
+        problems.append("Destructive Change without the 'destructive-change' label")
+    return problems
