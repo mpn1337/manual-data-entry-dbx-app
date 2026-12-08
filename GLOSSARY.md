@@ -23,6 +23,13 @@ One or more columns that identify a record from a business perspective. It is un
 A user action that commits a batch of pending edits to one Managed Table as a single unit. Either all of the edits are applied or none are.
 _Avoid_: submit, sync
 
+**Import**
+A user action that applies an Excel file to one Managed Table as a single Save. Rows are matched to existing rows by Business Key: unmatched rows are created, matched rows are updated. An Import never deletes rows.
+_Avoid_: upload (the act of sending the file), bulk edit
+
+**Import Preview**
+A read-only classification of an Import's rows before anything is written: **New**, **Changed** (showing old → new per differing column), **Unchanged**, **Restored** (matches a Soft-Deleted row) or **Invalid**. Any Invalid row blocks the Import.
+
 **Change History**
 The record of every change to a row: who made it, when, and the old and new values. Edits never silently overwrite data.
 _Avoid_: log

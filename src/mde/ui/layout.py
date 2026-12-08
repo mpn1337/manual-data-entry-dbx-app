@@ -5,7 +5,7 @@ from dash import dcc, html
 
 from mde.config import Table
 from mde.state import table_lock_reason
-from mde.ui import history_drawer
+from mde.ui import history_drawer, import_preview
 
 GRID_OPTIONS = {
     "getRowId": "params.data._key",
@@ -73,6 +73,8 @@ def action_bar() -> html.Div:
                 style={"display": "contents"},
                 children=[
                     html.Button("+ Add row", id="add", className="btn btn-primary"),
+                    import_preview.import_button(),
+                    *import_preview.download_buttons(),
                     html.Div(className="grow"),
                     dcc.Checklist(
                         id="showdel",
@@ -135,6 +137,7 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
                     html.Div(id="msg", className="muted", role="status", style={"marginTop": "6px"}),
                     html.Div(id="status", role="status"),
                     history_drawer.drawer(),
+                    import_preview.dialog(),
                 ],
             ),
         ],

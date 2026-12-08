@@ -50,3 +50,40 @@ def test_page_declares_language():
 def test_nav_radios_stay_keyboard_focusable():
     assert ".nav input { display:none; }" not in CSS
     assert ":focus-visible" in CSS
+
+
+def test_import_dialog_is_labelled_and_apply_starts_disabled(rendered):
+    dialog = _by_id(rendered, "import-dialog")
+    assert dialog.to_plotly_json()["props"]["aria-labelledby"] == "import-title"
+    assert _by_id(rendered, "import-title") is not None
+    assert _by_id(rendered, "import-apply").disabled is True
+    assert _by_id(rendered, "import-error").role == "alert"
+
+
+def test_import_preview_tabs_and_blocked_state():
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    from mde.importing import preview
+    from mde.ui.import_preview import apply_disabled, apply_label, preview_view
+
+    table = {t.name: t for t in load_tables(Path("tables"))}["currency"]
+    wb = Workbook()
+    wb.active.append(["currency_code", "description"])
+    wb.active.append(["EUR", "Euro"])
+    wb.active.append(["abc", "bad"])
+    buf = BytesIO()
+    wb.save(buf)
+    blocked = preview(table, buf.getvalue(), {}, {})
+    view = preview_view(table, blocked)
+    tabs = [n for n in _walk(view) if getattr(n, "role", None) == "tab"]
+    assert [t.children for t in tabs][-1] == "Invalid (1)"
+    assert any(getattr(n, "role", None) == "alert" for n in _walk(view))
+    assert apply_disabled(blocked)
+
+    wb.active.delete_rows(3)
+    buf = BytesIO()
+    wb.save(buf)
+    ok = preview(table, buf.getvalue(), {}, {})
+    assert not apply_disabled(ok) and apply_label(ok) == "Apply 1 changes"
