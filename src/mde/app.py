@@ -27,6 +27,7 @@ def create_app() -> dash.Dash:
         names = [t.name for t in visible_tables(tables, token)]
         return workbench(tables, names, email)
 
+    app.index_string = app.index_string.replace("<html>", '<html lang="en">')
     app.layout = layout
     register_callbacks(app, tables)
     return app

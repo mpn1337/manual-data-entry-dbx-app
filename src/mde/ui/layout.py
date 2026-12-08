@@ -47,7 +47,7 @@ def page_head() -> html.Div:
     return html.Div(className="page-head", children=[
         html.H2(id="title"),
         html.Div(className="grow"),
-        html.Span(id="count", className="save-state", children="No unsaved changes"),
+        html.Span(id="count", className="save-state", role="status", children="No unsaved changes"),
         html.Button("Discard", id="discard", className="btn", disabled=True),
         html.Button("Save", id="save", className="btn btn-primary", disabled=True),
     ])
@@ -88,8 +88,8 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
             page_head(),
             action_bar(),
             grid(),
-            html.Div(id="msg", className="muted", style={"marginTop": "6px"}),
-            html.Div(id="status"),
+            html.Div(id="msg",             className="muted", role="status", style={"marginTop": "6px"}),
+                        html.Div(id="status", role="status"),
             html.Div(id="history-panel"),
         ]),
     ])

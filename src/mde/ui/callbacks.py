@@ -176,6 +176,6 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         cols = ("changed_at", "changed_by", "operation", "column", "old", "new")
         return html.Div([
             html.H4("Change History"),
-            html.Table([html.Thead(html.Tr([html.Th(c) for c in cols])),
+            html.Table([html.Thead(html.Tr([html.Th(c, scope="col") for c in cols])),
                         html.Tbody([html.Tr([html.Td(line[c]) for c in cols]) for line in lines])]),
         ])

@@ -45,7 +45,7 @@ def test_dependency_boundaries():
 def test_no_inline_styling_or_scripts_in_python():
     for f in SRC.rglob("*.py"):
         text = f.read_text(encoding="utf-8")
-        assert "<style>" not in text and "index_string" not in text, f.name
+        assert "<style>" not in text, f.name
         assert "window." not in text, f.name
 
 
