@@ -32,13 +32,13 @@ def parse(*docs):
 
 def test_valid_config_is_ordered_so_lookup_targets_come_first():
     tables = parse(FX, CURRENCY)
-    assert [t.name for t in tables] == ["currency", "fx_budget_rate"]
+    assert [t.name for t in tables] == ["country", "currency", "fx_budget_rate"]
 
 
 def test_repository_example_tables_load():
     root = Path(__file__).parent.parent / "tables"
     names = [t.name for t in load_tables(root)]
-    assert names == ["currency", "fx_budget_rate"]
+    assert names == ["country", "currency", "fx_budget_rate"]
 
 
 @pytest.mark.parametrize(
