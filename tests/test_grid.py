@@ -39,22 +39,24 @@ business_key: [currency_code]
 """,
     ]
 )[1]
-CURRENCY_FK = parse_tables([
-    """
+CURRENCY_FK = parse_tables(
+    [
+        """
 name: currency
 access: {read: [], edit: [a]}
 columns:
   - {name: currency_code, type: text, nullable: false}
 business_key: [currency_code]
 """,
-    """
+        """
 name: fx
 access: {read: [], edit: [a]}
 columns:
   - {name: currency_code, type: text, nullable: false, lookup: currency}
 business_key: [currency_code]
 """,
-])[1]
+    ]
+)[1]
 
 
 def test_tables_without_access_group_are_not_listed():

@@ -11,7 +11,7 @@ def groups_of(table: Table) -> list[str]:
 
 
 def role_for(table: Table, user_groups: list[str]) -> str | None:
-    """The Access Group (Postgres role) to connect as, or None if the user has no access."""
+    """Get the Access Group (Postgres role) to connect as, or None if the user has no access."""
     for g in (*table.access.edit, *table.access.read):  # prefer edit so editors who also read can save
         if g in user_groups:
             return g
@@ -35,7 +35,7 @@ TIMESTAMP_FORMATTER = {"function": "params.value ? String(params.value).replace(
 CHANGED_RULE = "!!params.data._changed && params.data._changed.includes(params.colDef.field)"
 ERROR_RULE = "!!(params.data._errors && params.data._errors[params.colDef.field])"
 ERROR_TOOLTIP = "params.data && params.data._errors ? params.data._errors[params.colDef.field] : null"
-INVALID_RULE = "!!params.data._new && (params.value == null || params.value === \"\")"
+INVALID_RULE = '!!params.data._new && (params.value == null || params.value === "")'
 
 
 def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True) -> list[dict]:
@@ -53,11 +53,15 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             rule = "!!params.data._new && " + rule
         editable = can_edit and meta["editable"]
         d: dict = {
-            "field": c.name, "headerName": c.name,
+            "field": c.name,
+            "headerName": c.name,
             "editable": {"function": rule} if editable else False,
             "cellClass": "cell-editable" if editable else "cell-readonly",
-            "cellClassRules": {"cell-changed": CHANGED_RULE, "cell-error": ERROR_RULE,
-                               **({} if c.nullable else {"cell-invalid": INVALID_RULE})},
+            "cellClassRules": {
+                "cell-changed": CHANGED_RULE,
+                "cell-error": ERROR_RULE,
+                **({} if c.nullable else {"cell-invalid": INVALID_RULE}),
+            },
             "tooltipValueGetter": {"function": ERROR_TOOLTIP},
             "headerTooltip": f"{c.type}{'' if c.nullable else ', required'}",
             "minWidth": WIDTHS.get(c.type, 140),
@@ -71,11 +75,16 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             d["cellEditorParams"] = {"values": lookups.get(c.lookup, [])}
         defs.append(d)
     for s in SYSTEM_COLUMNS:
-        d = {"field": s["name"], "headerName": s["name"], "editable": s["editable"],
-             "cellClass": "managed-cell", "hide": s.get("hidden", False),
-             "headerClass": "managed-header",
-             "headerTooltip": f"System-managed ({s['managed_by']}), read-only",
-             "minWidth": WIDTHS.get(s["type"], 140)}
+        d = {
+            "field": s["name"],
+            "headerName": s["name"],
+            "editable": s["editable"],
+            "cellClass": "managed-cell",
+            "hide": s.get("hidden", False),
+            "headerClass": "managed-header",
+            "headerTooltip": f"System-managed ({s['managed_by']}), read-only",
+            "minWidth": WIDTHS.get(s["type"], 140),
+        }
         if s["type"] == "timestamp":
             d["valueFormatter"] = TIMESTAMP_FORMATTER
         defs.append(d)

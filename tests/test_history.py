@@ -11,14 +11,23 @@ def entry(op, old, new, by="alice@x.com"):
 
 def test_insert_lists_every_non_null_new_value():
     lines = history_lines([entry("INSERT", None, {"id": 1, "code": "EUR", "descr": None, "recorded_at": "t"})])
-    assert [(l["operation"], l["column"], l["old"], l["new"]) for l in lines] == [
-        ("Insert", "code", "", "EUR")]
+    assert [(line["operation"], line["column"], line["old"], line["new"]) for line in lines] == [
+        ("Insert", "code", "", "EUR")
+    ]
 
 
 def test_update_lists_only_changed_columns_with_who_and_when():
     lines = history_lines([entry("UPDATE", {"code": "EUR", "descr": "a"}, {"code": "EUR", "descr": "b"})])
-    assert lines == [{"changed_at": "2026-01-02 03:04", "changed_by": "alice@x.com",
-                      "operation": "Update", "column": "descr", "old": "a", "new": "b"}]
+    assert lines == [
+        {
+            "changed_at": "2026-01-02 03:04",
+            "changed_by": "alice@x.com",
+            "operation": "Update",
+            "column": "descr",
+            "old": "a",
+            "new": "b",
+        }
+    ]
 
 
 def test_soft_delete_is_labelled_and_restore_too():

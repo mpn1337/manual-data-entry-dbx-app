@@ -53,4 +53,3 @@ def test_other_tables_are_locked_only_while_changes_are_unsaved():
     assert table_lock_reason("fx", "currency", 2) == "Locked: unsaved changes in currency"
     assert table_lock_reason("currency", "currency", 2) is None
     assert table_lock_reason("fx", "currency", 0) is None
-

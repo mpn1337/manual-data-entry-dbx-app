@@ -31,11 +31,11 @@ def _col_def(c) -> str:
 
 def _create_table(t: Table) -> str:
     lines = [
-        f'{q("id")} bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY',
+        f"{q('id')} bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY",
         *(_col_def(c) for c in t.columns),
-        f'{q("is_deleted")} boolean NOT NULL DEFAULT false',
-        f'{q("recorded_at")} timestamptz NOT NULL DEFAULT now()',
-        f'{q("recorded_by")} text NOT NULL DEFAULT current_user',
+        f"{q('is_deleted')} boolean NOT NULL DEFAULT false",
+        f"{q('recorded_at')} timestamptz NOT NULL DEFAULT now()",
+        f"{q('recorded_by')} text NOT NULL DEFAULT current_user",
         "UNIQUE (" + ", ".join(q(k) for k in t.business_key) + ")",
     ]
     return f"CREATE TABLE {qt(t.name)} (\n  " + ",\n  ".join(lines) + "\n)"
@@ -95,7 +95,7 @@ BEGIN
 END
 $fn$"""
 
-CHANGE_HISTORY = f"""CREATE TABLE IF NOT EXISTS {qt('change_history')} (
+CHANGE_HISTORY = f"""CREATE TABLE IF NOT EXISTS {qt("change_history")} (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   table_name text NOT NULL,
   row_id bigint NOT NULL,

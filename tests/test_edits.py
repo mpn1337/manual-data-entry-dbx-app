@@ -29,8 +29,16 @@ NOW = datetime(2027, 1, 1, tzinfo=UTC)
 
 
 def row(key, code="EUR", year=2027, rate=1.0, comment=None, **extra):
-    return {"_key": key, "id": None if key.startswith("new") else int(key), "currency_code": code,
-            "year": year, "rate": rate, "comment": comment, "is_deleted": False, **extra}
+    return {
+        "_key": key,
+        "id": None if key.startswith("new") else int(key),
+        "currency_code": code,
+        "year": year,
+        "rate": rate,
+        "comment": comment,
+        "is_deleted": False,
+        **extra,
+    }
 
 
 def test_diff_classifies_inserts_updates_and_soft_deletes():
@@ -82,8 +90,11 @@ def test_text_numbers_are_coerced_before_checks():
 
 def test_statements_set_user_then_apply_all_changes_with_recorded_columns():
     orig = {"2": row("2", year=2028), "3": row("3", year=2029)}
-    current = {"2": row("2", year=2028, rate=2.0), "3": row("3", year=2029, is_deleted=True),
-               "new-a": row("new-a", code="USD", comment="")}
+    current = {
+        "2": row("2", year=2028, rate=2.0),
+        "3": row("3", year=2029, is_deleted=True),
+        "new-a": row("new-a", code="USD", comment=""),
+    }
     stmts = build_statements(FX, diff(FX, orig, current), "me@x.com", NOW)
     assert stmts[0].key is None and "app.user" in stmts[0].sql and stmts[0].params == ("me@x.com",)
     kinds = [s.sql.split()[0] for s in stmts[1:]]
@@ -103,6 +114,7 @@ def test_database_errors_map_to_readable_messages():
 
 def test_row_errors_are_keyed_by_column_with_unattributable_ones_left_over():
     from mde.edits import by_column
+
     orig = {"1": row("1")}
     current = {"1": row("1", year=2030), "new-a": row("new-a", code="GBP", year=1999)}
     errors = validate(FX, diff(FX, orig, current), orig, LOOKUPS)
@@ -115,6 +127,7 @@ def test_row_errors_are_keyed_by_column_with_unattributable_ones_left_over():
 
 def test_editing_a_cell_clears_only_its_error_mark():
     from mde.edits import clear_cell_error
+
     r = {"_errors": {"year": "bad", "rate": "bad"}}
     assert clear_cell_error(r, "year")["_errors"] == {"rate": "bad"}
     assert clear_cell_error({}, "year") == {}

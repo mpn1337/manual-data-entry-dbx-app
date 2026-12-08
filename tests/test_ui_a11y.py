@@ -7,9 +7,9 @@ pytest.importorskip("dash_ag_grid")
 os.environ.setdefault("MDE_TABLES", "tables")
 os.environ.setdefault("DATABRICKS_HOST", "https://example.invalid")
 
-from mde.app import app  # noqa: E402
-from mde.config import load_tables  # noqa: E402
-from mde.ui.layout import workbench  # noqa: E402
+from mde.app import app
+from mde.config import load_tables
+from mde.ui.layout import workbench
 
 CSS = (Path(__file__).parent.parent / "src" / "mde" / "assets" / "app.css").read_text(encoding="utf-8")
 

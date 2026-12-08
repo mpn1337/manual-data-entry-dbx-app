@@ -19,15 +19,14 @@ def lookup_values(conn: psycopg.Connection, table: Table, tables: dict[str, Tabl
     for c in table.columns:
         if c.lookup and c.lookup not in out:
             bk = tables[c.lookup].business_key[0]
-            rows = conn.execute(
-                f"SELECT {q(bk)} FROM {qt(c.lookup)} WHERE NOT is_deleted ORDER BY {q(bk)}"
-            ).fetchall()
+            rows = conn.execute(f"SELECT {q(bk)} FROM {qt(c.lookup)} WHERE NOT is_deleted ORDER BY {q(bk)}").fetchall()
             out[c.lookup] = [_plain(r[0]) for r in rows]
     return out
 
 
-def fetch_rows(table: Table, role: str, token: str, email: str, show_deleted: bool,
-               tables: dict[str, Table] | None = None) -> tuple[list[dict], dict[str, list]]:
+def fetch_rows(
+    table: Table, role: str, token: str, email: str, show_deleted: bool, tables: dict[str, Table] | None = None
+) -> tuple[list[dict], dict[str, list]]:
     with connect(role, token) as conn, conn.transaction():
         conn.execute("SELECT set_config('app.user', %s, true)", (email,))
         cur = conn.execute(select_sql(table, show_deleted))
@@ -43,8 +42,15 @@ def fetch_history(table: Table, row_id: int, role: str, token: str) -> list[dict
         return history_lines([dict(zip(names, r)) for r in cur.fetchall()])
 
 
-def save_changes(table: Table, tables: dict[str, Table], role: str, token: str, email: str,
-                 orig: dict[str, dict], current: dict[str, dict]) -> dict[str, list[str]]:
+def save_changes(
+    table: Table,
+    tables: dict[str, Table],
+    role: str,
+    token: str,
+    email: str,
+    orig: dict[str, dict],
+    current: dict[str, dict],
+) -> dict[str, list[str]]:
     """Validate and Save pending edits all-or-nothing. Returns per-row errors; empty means saved."""
     changes = diff(table, orig, current)
     if not changes:
@@ -75,4 +81,3 @@ def _plain(v):
     if hasattr(v, "isoformat"):
         return v.isoformat()
     return str(v)
-

@@ -141,7 +141,7 @@ def by_column(table: Table, errors: dict[str, list[str]]) -> tuple[dict[str, dic
 
 
 def clear_cell_error(row: Row, column: str) -> Row:
-    """The row without the error mark of an edited cell."""
+    """Clear the error mark from an edited cell."""
     if "_errors" not in row:
         return row
     return {**row, "_errors": {k: v for k, v in row["_errors"].items() if k != column}}
@@ -154,26 +154,37 @@ def build_statements(table: Table, changes: ChangeSet, user: str, now: datetime)
     for key, values in changes.inserts:
         coerced, _ = _coerced(table, values)
         cols = [*names, "recorded_at", "recorded_by"]
-        stmts.append(Statement(
-            key,
-            f"INSERT INTO {qt(table.name)} ({', '.join(q(c) for c in cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
-            (*(coerced[n] for n in names), now, user),
-        ))
+        placeholders = ", ".join(["%s"] * len(cols))
+        col_list = ", ".join(q(c) for c in cols)
+        stmts.append(
+            Statement(
+                key,
+                f"INSERT INTO {qt(table.name)} ({col_list}) VALUES ({placeholders})",
+                (*(coerced[n] for n in names), now, user),
+            )
+        )
     for key, row_id, values in changes.updates:
         coerced, _ = _coerced(table, values)
         sets = [*names, "recorded_at", "recorded_by"]
-        stmts.append(Statement(
-            key,
-            f"UPDATE {qt(table.name)} SET {', '.join(q(c) + ' = %s' for c in sets)} WHERE {q('id')} = %s",
-            (*(coerced[n] for n in names), now, user, row_id),
-        ))
+        stmts.append(
+            Statement(
+                key,
+                f"UPDATE {qt(table.name)} SET {', '.join(q(c) + ' = %s' for c in sets)} WHERE {q('id')} = %s",
+                (*(coerced[n] for n in names), now, user, row_id),
+            )
+        )
     for key, row_id in changes.deletes:
-        stmts.append(Statement(
-            key,
-            f"UPDATE {qt(table.name)} SET {q('is_deleted')} = true, {q('recorded_at')} = %s, {q('recorded_by')} = %s "
-            f"WHERE {q('id')} = %s",
-            (now, user, row_id),
-        ))
+        delete_stmt = (
+            f"UPDATE {qt(table.name)} SET {q('is_deleted')} = true, "
+            f"{q('recorded_at')} = %s, {q('recorded_by')} = %s WHERE {q('id')} = %s"
+        )
+        stmts.append(
+            Statement(
+                key,
+                delete_stmt,
+                (now, user, row_id),
+            )
+        )
     return stmts
 
 
