@@ -177,6 +177,15 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         return True
 
     @app.callback(
+        Output("status", "children", allow_duplicate=True),
+        Input("discard", "n_clicks"),
+        Input("table", "value"),
+        prevent_initial_call=True,
+    )
+    def clear_status(_discard, _table):
+        return ""
+
+    @app.callback(
         Output("count", "children"),
         Output("count", "data-count"),
         Output("save", "disabled"),
