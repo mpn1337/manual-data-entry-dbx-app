@@ -1,7 +1,7 @@
 from decimal import Decimal
 from io import BytesIO
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from mde.config import parse_tables
 from mde.importing import fingerprint, preview
@@ -227,3 +227,29 @@ def test_invalid_rows_xlsx_keeps_formula_like_text_as_text():
 
     rows = _download([InvalidRow(3, "=1+1", "=SUM(A1)")])
     assert rows[1] == [3, "=SUM(A1)", "=1+1"]
+
+
+def test_template_has_user_managed_headers_only():
+    from mde.importing import build_template
+
+    ws = load_workbook(BytesIO(build_template(FX))).worksheets[0]
+    assert [c.value for c in ws[1]] == list(HEAD)
+    assert ws.max_row == 1
+
+
+def test_export_reimports_as_unchanged():
+    from mde.importing import build_export
+
+    data = build_export(FX, list(CURRENT.values()))
+    p = preview(FX, data, CURRENT, {})
+    assert len(p.unchanged) == 2 and not p.new and not p.changed and not p.warnings
+
+
+
+def test_export_keeps_text_starting_with_equals_as_text():
+    from mde.importing import build_export
+
+    rows = [{**CURRENT["1"], "comment": "=1+2"}]
+    cur = {"1": rows[0]}
+    p = preview(FX, build_export(FX, rows), cur, {})
+    assert len(p.unchanged) == 1 and not p.changed

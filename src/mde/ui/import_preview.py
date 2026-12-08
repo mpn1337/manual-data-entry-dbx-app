@@ -141,6 +141,14 @@ def import_button() -> html.Button:
     )
 
 
+def download_buttons() -> list:
+    return [
+        html.Button("Download template", id="download-template", className="btn"),
+        html.Button("Export to Excel", id="download-export", className="btn"),
+        dcc.Download(id="download-file"),
+    ]
+
+
 def dialog() -> html.Dialog:
     return html.Dialog(
         [

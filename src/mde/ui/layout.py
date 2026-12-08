@@ -74,6 +74,7 @@ def action_bar() -> html.Div:
                 children=[
                     html.Button("+ Add row", id="add", className="btn btn-primary"),
                     import_preview.import_button(),
+                    *import_preview.download_buttons(),
                     html.Div(className="grow"),
                     dcc.Checklist(
                         id="showdel",
