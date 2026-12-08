@@ -38,6 +38,13 @@ def test_status_messages_are_announced_to_screen_readers(rendered):
     assert _by_id(rendered, "count").role == "status"
 
 
+def test_history_panel_sits_above_the_grid_so_it_is_not_pushed_off_screen(rendered):
+    main = next(n for n in _walk(rendered) if getattr(n, "className", None) == "va-main")
+    classes = [str(getattr(c, "className", "")) for c in main.children]
+    ids = [getattr(c, "id", None) for c in main.children]
+    assert ids.index("history-panel") < classes.index("grid-wrap")
+
+
 def test_page_declares_language():
     assert '<html lang="en">' in app.index_string
 
