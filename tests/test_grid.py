@@ -101,6 +101,13 @@ def test_lookup_columns_use_a_dropdown_of_the_given_values():
     assert cols["currency_code"]["cellEditorParams"] == {"values": ["EUR", "USD"]}
 
 
+def test_lookup_headers_are_tagged_and_tooltip_names_the_target():
+    cols = {c["field"]: c for c in column_defs(CURRENCY_FK)}
+    d = cols["currency_code"]
+    assert "header-tag-bk" in d["headerClass"] and "header-tag-fk" in d["headerClass"]
+    assert d["headerTooltip"].startswith("Business key (immutable) · Lookup → currency")
+
+
 def test_select_sql_hides_soft_deleted_rows_unless_asked():
     assert 'FROM "data_entry"."currency"' in select_sql(CURRENCY, show_deleted=True)
     assert "WHERE NOT is_deleted" in select_sql(CURRENCY, show_deleted=False)
