@@ -21,6 +21,7 @@ def test_update_lists_only_changed_columns_with_who_and_when():
     assert lines == [
         {
             "changed_at": "2026-01-02 03:04",
+            "event": 0,
             "changed_by": "alice@x.com",
             "operation": "Update",
             "column": "descr",

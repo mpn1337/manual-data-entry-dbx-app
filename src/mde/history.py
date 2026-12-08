@@ -23,7 +23,7 @@ def _operation(entry: dict, new: dict, old: dict) -> str:
 def history_lines(entries: list[dict]) -> list[dict]:
     """One line per changed column, in the order given (newest entry first)."""
     lines = []
-    for e in entries:
+    for i, e in enumerate(entries):
         old, new = e.get("old_values") or {}, e.get("new_values") or {}
         op = _operation(e, new, old)
         when = e["changed_at"]
@@ -36,6 +36,7 @@ def history_lines(entries: list[dict]) -> list[dict]:
             lines.append(
                 {
                     "changed_at": when,
+                    "event": i,
                     "changed_by": e["changed_by"],
                     "operation": op,
                     "column": col,
