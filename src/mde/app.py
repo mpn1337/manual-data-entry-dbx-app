@@ -1,4 +1,4 @@
-"""Dash app: read-only spreadsheet workbench."""
+﻿"""Dash app: read-only spreadsheet workbench."""
 
 import os
 import uuid
@@ -25,14 +25,20 @@ server = app.server
 CSS = """
 :root { --ink:#1f2933; --mute:#667085; --line:#e3e7ec; --accent:#1f5fbf; --warn:#fff3c4; --err:#b42318; --ok:#157347; --bg:#f6f8fa; }
 body { margin:0; }
-.va { display:flex; font-family:"Segoe UI",system-ui,sans-serif; font-size:14px; color:var(--ink); height:100vh; }
+.va { display:flex; font-family:"Segoe UI",system-ui,sans-serif; font-size:14px; color:var(--ink); height:100dvh; }
 .va-side { width:250px; background:var(--bg); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:6px; flex-shrink:0; overflow:auto; }
 .va-side h3 { margin:0 8px 8px; font-size:15px; font-weight:600; }
 .side-label { margin:8px 8px 2px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
 .nav { display:flex; flex-direction:column; gap:6px; flex:1; }
 .nav label { display:block; padding:9px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
 .nav label:hover { background:#fff; border-color:var(--line); }
-.nav input { display:none; }
+.nav input { position:absolute; opacity:0; inline-size:1px; block-size:1px; pointer-events:none; }
+.nav label:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.btn:focus-visible, .showdel input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+:root { --target-size:24px; }
+@media (pointer:coarse) { :root { --target-size:44px; } }
+.btn { min-block-size:var(--target-size); min-inline-size:var(--target-size); }
+@media (max-width:48rem) { .va { flex-direction:column; height:auto; min-height:100dvh; } .va-side { width:auto; border-right:0; border-bottom:1px solid var(--line); } .page-head, .action-bar { flex-wrap:wrap; padding-inline:12px; } .grid-wrap { padding-inline:12px; } }
 .nav-name { display:block; font-weight:600; }
 .nav-desc { display:block; font-size:12px; color:var(--mute); }
 .nav-lock { display:block; font-size:11px; color:#8a5a00; }
@@ -80,7 +86,7 @@ body { margin:0; }
 .empty { text-align:center; color:var(--mute); padding:24px; }
 .empty b { display:block; color:var(--ink); font-size:15px; margin-bottom:4px; }
 """
-app.index_string = app.index_string.replace("</head>", f"<style>{CSS}</style></head>")
+app.index_string = app.index_string.replace("<html>", '<html lang="en">').replace("</head>", f"<style>{CSS}</style></head>")
 
 
 def _identity() -> tuple[str | None, str | None]:
@@ -99,7 +105,7 @@ GRID_OPTIONS = {
     "rowSelection": "multiple",
     "suppressRowClickSelection": True,
     "rowClassRules": {"row-new": "!!params.data._new", "row-deleted": "!!params.data.is_deleted"},
-    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use “+ Add row” to create the first one.</div>",
+    "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use â€œ+ Add rowâ€ to create the first one.</div>",
     "tooltipShowDelay": 300,
 }
 BEFORE_UNLOAD = """
@@ -146,7 +152,7 @@ def layout():
             html.Div(className="page-head", children=[
                 html.H2(id="title"),
                 html.Div(className="grow"),
-                html.Span(id="count", className="save-state", children="No unsaved changes"),
+                html.Span(id="count", className="save-state", role="status", children="No unsaved changes"),
                 html.Button("Discard", id="discard", className="btn", disabled=True),
                 html.Button("Save", id="save", className="btn btn-primary", disabled=True),
             ]),
@@ -170,8 +176,8 @@ def layout():
                            columnSize="autoSize", columnSizeOptions={"skipHeader": False},
                            className="ag-theme-quartz", style={"height": "calc(100vh - 190px)", "width": "100%"}),
             ]),
-            html.Div(id="msg", className="muted", style={"marginTop": "6px"}),
-            html.Div(id="status"),
+            html.Div(id="msg", className="muted", role="status", style={"marginTop": "6px"}),
+            html.Div(id="status", role="status"),
             html.Div(id="history-panel"),
         ]),
     ])
@@ -303,7 +309,7 @@ def summarize(edits, orig, name, visible):
               Input("save", "n_clicks"), State("edits", "data"), State("orig", "data"), State("table", "value"),
               State("reload", "data"),
               running=[(Output("save", "disabled"), True, False), (Output("discard", "disabled"), True, False),
-                       (Output("save", "children"), "Saving…", "Save")],
+                       (Output("save", "children"), "Savingâ€¦", "Save")],
               prevent_initial_call=True)
 def save(_n, edits, orig, name, reload):
     ctx = _context(name)
@@ -356,7 +362,7 @@ def show_history(_n, name, _reload, selected):
     cols = ("changed_at", "changed_by", "operation", "column", "old", "new")
     return html.Div([
         html.H4("Change History"),
-        html.Table([html.Thead(html.Tr([html.Th(c) for c in cols])),
+        html.Table([html.Thead(html.Tr([html.Th(c, scope="col") for c in cols])),
                     html.Tbody([html.Tr([html.Td(l[c]) for c in cols]) for l in lines])]),
     ])
 
