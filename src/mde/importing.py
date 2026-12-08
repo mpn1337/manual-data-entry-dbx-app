@@ -35,6 +35,9 @@ def _workbook(table: Table, rows: list[Row]) -> bytes:
     ws.append([c.name for c in table.columns])
     for row in rows:
         ws.append([row.get(c.name) for c in table.columns])
+        for cell in ws[ws.max_row]:
+            if cell.data_type == "f":
+                cell.data_type = "s"
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()

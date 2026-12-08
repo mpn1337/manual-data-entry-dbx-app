@@ -129,3 +129,12 @@ def test_export_reimports_as_unchanged():
     p = preview(FX, data, CURRENT, {})
     assert len(p.unchanged) == 2 and not p.new and not p.changed and not p.warnings
 
+
+
+def test_export_keeps_text_starting_with_equals_as_text():
+    from mde.importing import build_export
+
+    rows = [{**CURRENT["1"], "comment": "=1+2"}]
+    cur = {"1": rows[0]}
+    p = preview(FX, build_export(FX, rows), cur, {})
+    assert len(p.unchanged) == 1 and not p.changed
