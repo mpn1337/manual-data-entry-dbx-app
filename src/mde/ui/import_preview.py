@@ -132,21 +132,36 @@ def preview_view(table: Table, p: ImportPreview) -> html.Div:
     )
 
 
-def import_button() -> html.Button:
-    return html.Button(
-        [html.Img(src="assets/excel.svg", alt="", className="xl-icon"), "Import from Excel"],
-        id="import-open",
-        className="btn",
-        **{"data-imp": "open"},
+def excel_menu() -> html.Div:
+    return html.Div(
+        [
+            html.Button(
+                [
+                    html.Img(src="assets/excel.svg", alt="", className="xl-icon"),
+                    "Excel ",
+                    html.Span("\u25be", **{"aria-hidden": "true"}),
+                ],
+                id="excel-menu-trigger",
+                className="btn menu-trigger",
+                type="button",
+                **{"aria-haspopup": "menu", "data-menu-trigger": "excel-menu"},
+            ),
+            html.Div(
+                [
+                    html.Button(
+                        "Import from Excel", id="import-open", className="menu-item item-import", **{"data-imp": "open"}
+                    ),
+                    html.Button("Download template", id="download-template", className="menu-item item-template"),
+                    html.Button("Export to Excel", id="download-export", className="menu-item item-export"),
+                    dcc.Download(id="download-file"),
+                ],
+                id="excel-menu",
+                className="menu",
+                **{"data-menu": "excel-menu", "aria-labelledby": "excel-menu-trigger"},
+            ),
+        ],
+        className="menu-wrap",
     )
-
-
-def download_buttons() -> list:
-    return [
-        html.Button("Download template", id="download-template", className="btn"),
-        html.Button("Export to Excel", id="download-export", className="btn"),
-        dcc.Download(id="download-file"),
-    ]
 
 
 def dialog() -> html.Dialog:
