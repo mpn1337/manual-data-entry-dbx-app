@@ -82,13 +82,12 @@ body { margin:0; }
 .managed-header { background:#e8ebef; color:#5f6b78; font-style:italic; }
 .cell-business-key { background:#d4e5ff; color:var(--ink); }
 .header-business-key { background:#d4e5ff; color:#0052cc; font-weight:600; }
-.header-tag-bk .ag-header-cell-text::after, .header-tag-fk .ag-header-cell-text::after,
-.header-tag-bk.header-tag-fk .ag-header-cell-label::after {
+.header-tag-bk .ag-header-cell-text::after, .header-tag-fk .ag-header-cell-text::after {
   margin-left:4px; padding:0 4px; border:1px solid currentColor; border-radius:3px;
   font-size:10px; font-weight:600; color:#0052cc; vertical-align:middle; }
 .header-tag-fk .ag-header-cell-text::after { content:"FK"; }
 .header-tag-bk .ag-header-cell-text::after { content:"BK"; }
-.header-tag-bk.header-tag-fk .ag-header-cell-label::after { content:"FK"; }
+.header-tag-bk.header-tag-fk .ag-header-cell-text::after { content:"BK · FK"; }
 .num { font-variant-numeric:tabular-nums; }
 .cell-changed { background:var(--warn) !important; box-shadow:inset 3px 0 0 #e0a100; }
 .cell-error { background:#fdecea !important; box-shadow:inset 0 0 0 2px var(--err); }

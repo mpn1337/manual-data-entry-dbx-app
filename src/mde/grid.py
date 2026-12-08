@@ -73,10 +73,10 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             "minWidth": WIDTHS.get(c.type, 140),
         }
         if is_business_key:
-            d["headerClass"] = "header-business-key header-tag-bk"
+            d["headerClass"] = ["header-business-key", "header-tag-bk"]
             d["headerTooltip"] = f"Business key (immutable), {c.type}{'' if c.nullable else ', required'}"
         if c.lookup:
-            d["headerClass"] = f"{d.get('headerClass', '')} header-tag-fk".strip()
+            d["headerClass"] = [*d.get("headerClass", []), "header-tag-fk"]
             d["headerTooltip"] = (
                 f"{'Business key (immutable) · ' if is_business_key else ''}Lookup → {c.lookup}, "
                 f"{c.type}{'' if c.nullable else ', required'}"

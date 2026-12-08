@@ -104,7 +104,7 @@ def test_lookup_columns_use_a_dropdown_of_the_given_values():
 def test_lookup_headers_are_tagged_and_tooltip_names_the_target():
     cols = {c["field"]: c for c in column_defs(CURRENCY_FK)}
     d = cols["currency_code"]
-    assert "header-tag-bk" in d["headerClass"] and "header-tag-fk" in d["headerClass"]
+    assert d["headerClass"] == ["header-business-key", "header-tag-bk", "header-tag-fk"]
     assert d["headerTooltip"].startswith("Business key (immutable) · Lookup → currency")
 
 
