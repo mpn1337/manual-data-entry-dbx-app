@@ -82,6 +82,17 @@ def test_business_key_cannot_change_after_create_and_must_be_unique_in_batch():
     assert "new-a" not in errors
 
 
+def test_soft_delete_is_blocked_while_other_rows_still_reference_it():
+    from mde.edits import blocked_deletes
+
+    orig = {"1": row("1"), "2": row("2", code="USD")}
+    current = {"1": row("1", is_deleted=True), "2": row("2", code="USD", is_deleted=True)}
+    in_use = {1: {"fx": 2}}  # row id -> referencing table -> non-deleted row count
+    errors = blocked_deletes(diff(CURRENCY, orig, current), in_use)
+    assert list(errors) == ["1"]
+    assert "fx" in errors["1"][0] and "2" in errors["1"][0]
+
+
 def test_text_numbers_are_coerced_before_checks():
     orig = {}
     current = {"new-a": row("new-a", year="2027", rate="1.5")}

@@ -8,7 +8,7 @@ import psycopg
 
 from mde.config import Table
 from mde.ddl import q, qt
-from mde.edits import build_statements, describe_db_error, diff, validate
+from mde.edits import blocked_deletes, build_statements, describe_db_error, diff, validate
 from mde.grid import select_sql
 from mde.history import HISTORY_SQL, history_lines
 from mde.importing import ImportPreview, stale_ids
@@ -60,6 +60,25 @@ def fetch_history(table: Table, row_id: int, role: str, token: str) -> list[dict
         return history_lines([dict(zip(names, r)) for r in cur.fetchall()])
 
 
+def reference_counts(conn: psycopg.Connection, table: Table, tables: dict[str, Table], ids: list[int]) -> dict:
+    """Non-deleted rows in other tables that look up the given rows of `table`: id -> referencing table -> count."""
+    out: dict[int, dict[str, int]] = {}
+    if not ids:
+        return out
+    bk = table.business_key[0]
+    for t in tables.values():
+        for c in t.columns:
+            if c.lookup != table.name:
+                continue
+            sql = (
+                f"SELECT p.id, count(*) FROM {qt(t.name)} r JOIN {qt(table.name)} p ON p.{q(bk)} = r.{q(c.name)} "
+                f"WHERE NOT r.is_deleted AND p.id = ANY(%s) GROUP BY p.id"
+            )
+            for row_id, n in conn.execute(sql, (ids,)).fetchall():
+                out.setdefault(row_id, {})[t.name] = out.get(row_id, {}).get(t.name, 0) + n
+    return out
+
+
 def save_changes(
     table: Table,
     tables: dict[str, Table],
@@ -76,6 +95,10 @@ def save_changes(
     with connect(role, token) as conn:
         lookups = {k: set(v) for k, v in lookup_values(conn, table, tables).items()}
         errors = validate(table, changes, orig, lookups)
+        for key, msgs in blocked_deletes(
+            changes, reference_counts(conn, table, tables, [i for _, i in changes.deletes])
+        ).items():
+            errors.setdefault(key, []).extend(msgs)
         if errors:
             return errors
         key = None
