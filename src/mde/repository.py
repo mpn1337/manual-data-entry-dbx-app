@@ -37,6 +37,22 @@ def fetch_rows(
         return rows, lookup_values(conn, table, tables or {})
 
 
+def fetch_import_context(
+    table: Table, role: str, token: str, email: str, tables: dict[str, Table]
+) -> tuple[dict[str, dict], dict[str, set]]:
+    """Typed current rows (including soft-deleted) keyed by str(id), plus Lookup sets, for classifying an Import."""
+    with connect(role, token) as conn, conn.transaction():
+        conn.execute("SELECT set_config('app.user', %s, true)", (email,))
+        cur = conn.execute(select_sql(table, True))
+        names = [d.name for d in cur.description]
+        rows = {}
+        for values in cur.fetchall():
+            row = dict(zip(names, values))
+            row["recorded_at"] = _plain(row.get("recorded_at"))
+            rows[str(row["id"])] = row
+        return rows, {k: set(v) for k, v in lookup_values(conn, table, tables).items()}
+
+
 def fetch_history(table: Table, row_id: int, role: str, token: str) -> list[dict]:
     with connect(role, token) as conn:
         cur = conn.execute(HISTORY_SQL, (table.name, row_id))

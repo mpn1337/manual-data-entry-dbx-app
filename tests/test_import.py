@@ -4,7 +4,7 @@ from io import BytesIO
 from openpyxl import Workbook
 
 from mde.config import parse_tables
-from mde.importing import preview
+from mde.importing import fingerprint, preview
 
 (FX,) = parse_tables(
     [
@@ -176,3 +176,12 @@ def test_stale_ids_flags_changed_and_vanished_rows():
 
     assert stale_ids({1: "a", 2: "b", 3: "c"}, {1: "a", 2: "x"}) == [2, 3]
     assert stale_ids({1: "a"}, {1: "a"}) == []
+
+
+def test_fingerprint_changes_when_a_touched_row_changes():
+    before = fingerprint(run(HEAD, ("EUR", 2026, 8, "old"), ("SEK", 2026, 1, "x")))
+    same = fingerprint(run(HEAD, ("EUR", 2026, 8, "old"), ("SEK", 2026, 1, "x")))
+    assert before == same
+    assert before["new"] == 1 and before["changed"] == ["1"]
+    other = preview(FX, xlsx(HEAD, ("EUR", 2026, 8, "old")), {"1": {**CURRENT["1"], "recorded_at": "later"}}, {})
+    assert fingerprint(other)["versions"] != before["versions"]

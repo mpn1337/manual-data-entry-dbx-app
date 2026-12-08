@@ -175,3 +175,13 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
 def stale_ids(seen: dict[int, Any], actual: dict[int, Any]) -> list[int]:
     """Ids of rows whose version changed (or that vanished) between the Import Preview and now."""
     return sorted(i for i, v in seen.items() if i not in actual or str(actual[i]) != str(v))
+
+
+def fingerprint(p: ImportPreview) -> dict:
+    """JSON-friendly identity of a preview, to detect that the data under it changed before it is applied."""
+    return {
+        "new": len(p.new),
+        "changed": [c.key for c in p.changed],
+        "restored": [r.key for r in p.restored],
+        "versions": {str(i): str(v) for i, v in p.versions.items()},
+    }

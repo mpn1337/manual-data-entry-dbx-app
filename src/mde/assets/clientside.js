@@ -16,6 +16,11 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
       d.showPopover();
       return window.dash_clientside.no_update;
     },
+    closeImport: function () {
+      const d = document.getElementById("import-dialog");
+      if (d && d.open) d.close();
+      return window.dash_clientside.no_update;
+    },
     closeHistory: function () {
       const d = document.getElementById("history-dialog");
       if (d && d.matches(":popover-open")) d.hidePopover();

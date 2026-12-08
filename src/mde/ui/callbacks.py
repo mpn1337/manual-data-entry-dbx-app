@@ -1,16 +1,19 @@
 """Dash callbacks. Business rules live in mde.edits / mde.state / mde.grid; data access in mde.repository."""
 
+import base64
 import uuid
 
 import psycopg
 from dash import ClientsideFunction, Dash, Input, Output, State, callback_context, html, no_update
+from dash.exceptions import PreventUpdate
 
 from mde.config import Table
 from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import column_defs
-from mde.repository import fetch_history, fetch_rows, save_changes
+from mde.importing import fingerprint, preview
+from mde.repository import apply_import, fetch_history, fetch_import_context, fetch_rows, save_changes
 from mde.state import action_bar_mode, changed_columns, save_state, selection_state, unsaved_summary
-from mde.ui import history_drawer
+from mde.ui import history_drawer, import_preview
 from mde.ui.layout import table_options
 from mde.ui.session import table_context
 
@@ -21,6 +24,11 @@ def _prepare(row: dict) -> dict:
 
 def _db_message(e: psycopg.Error) -> str:
     return describe_db_error(e.sqlstate, str(e).splitlines()[0] if str(e) else type(e).__name__)
+
+
+def _decode(contents: str) -> bytes:
+    """Bytes of a dcc.Upload data URL."""
+    return base64.b64decode(contents.split(",", 1)[1])
 
 
 def _is_dirty(table, orig, row) -> bool:
@@ -38,6 +46,12 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         ClientsideFunction("mde", "openHistory"),
         Output("history-dialog", "title"),
         Input("history-panel", "children"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction("mde", "closeImport"),
+        Output("import-dialog", "title"),
+        Input("import-done", "data"),
         prevent_initial_call=True,
     )
     app.clientside_callback(
@@ -232,6 +246,91 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         cs = diff(table, orig or {}, edits or {})
         n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
         return html.Div(f"Saved {n} change(s).", className="notice ok"), (reload or 0) + 1, no_update
+
+    @app.callback(Output("import-open", "style"), Input("table", "value"))
+    def import_button_visibility(name):
+        ctx = table_context(tables, name)
+        can_edit = ctx is not None and ctx[3] in ctx[2].access.edit
+        return {} if can_edit else {"display": "none"}
+
+    @app.callback(
+        Output("import-result", "children"),
+        Output("import-file", "data"),
+        Output("import-apply", "disabled"),
+        Output("import-apply", "children"),
+        Output("import-info", "children"),
+        Output("import-error", "children"),
+        Output("import-upload", "contents"),
+        Input("import-open", "n_clicks"),
+        Input("import-upload", "contents"),
+        State("import-upload", "filename"),
+        State("table", "value"),
+        prevent_initial_call=True,
+    )
+    def preview_import(_open, contents, filename, name):
+        if callback_context.triggered_id != "import-upload":
+            return None, None, True, "Apply changes", "", None, None
+        if contents is None:
+            raise PreventUpdate
+
+        def fail(msg):
+            return None, None, True, "Apply changes", "", html.Div(msg, className="notice err"), no_update
+
+        ctx = table_context(tables, name)
+        if ctx is None or ctx[3] not in ctx[2].access.edit:
+            return fail("You have read-only access to this table.")
+        token, email, table, role = ctx
+        try:
+            current, lookups = fetch_import_context(table, role, token, email, tables)
+        except psycopg.Error as e:
+            return fail(f"Could not read {table.name}: {_db_message(e)}")
+        p = preview(table, _decode(contents), current, lookups)
+        return (
+            import_preview.preview_view(table, p),
+            {"contents": contents, "fingerprint": fingerprint(p)},
+            import_preview.apply_disabled(p),
+            import_preview.apply_label(p),
+            f"{table.name} \u00b7 {filename}",
+            None,
+            no_update,
+        )
+
+    @app.callback(
+        Output("import-error", "children", allow_duplicate=True),
+        Output("import-done", "data"),
+        Output("reload", "data", allow_duplicate=True),
+        Output("status", "children", allow_duplicate=True),
+        Input("import-apply", "n_clicks"),
+        State("import-file", "data"),
+        State("table", "value"),
+        State("reload", "data"),
+        State("edits", "data"),
+        running=[(Output("import-apply", "disabled"), True, False)],
+        prevent_initial_call=True,
+    )
+    def apply_import_callback(_n, file, name, reload, edits):
+        def fail(msg):
+            return html.Div(msg, className="notice err"), no_update, no_update, no_update
+
+        ctx = table_context(tables, name)
+        if ctx is None or file is None:
+            return fail("No access, or no file uploaded.")
+        token, email, table, role = ctx
+        if edits:
+            return fail("Save or discard your unsaved changes before importing.")
+        try:
+            current, lookups = fetch_import_context(table, role, token, email, tables)
+            p = preview(table, _decode(file["contents"]), current, lookups)
+            if fingerprint(p) != file["fingerprint"]:
+                return fail("Rows changed since the preview. Please upload the file again.")
+            errors = apply_import(table, role, token, email, p)
+        except psycopg.Error as e:
+            return fail(f"Nothing was imported. {_db_message(e)}")
+        if errors:
+            return fail("Nothing was imported. " + " ".join(errors))
+        n = import_preview.change_count(p)
+        notice = html.Div(f"Imported {n} change(s) from Excel.", className="notice ok")
+        return None, (reload or 0) + 1, (reload or 0) + 1, notice
 
     @app.callback(
         Output("history-panel", "children"),

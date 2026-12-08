@@ -16,8 +16,4 @@
       $$("[data-imp-panel]", dlg).forEach((p) => (p.hidden = p.dataset.impPanel !== t.dataset.impTab));
     }
   });
-
-  document.addEventListener("change", (e) => {
-    if (e.target.closest("#imp-errors")) $("#import-dialog").classList.toggle("has-errors", e.target.checked);
-  });
 })();
