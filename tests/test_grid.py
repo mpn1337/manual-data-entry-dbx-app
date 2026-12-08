@@ -134,3 +134,10 @@ def test_cells_enter_edit_mode_on_single_click():
 
     assert GRID_OPTIONS['singleClickEdit'] is True
 
+
+
+def test_edits_are_committed_when_focus_leaves_the_cell():
+    from mde.ui.layout import GRID_OPTIONS
+
+    assert GRID_OPTIONS['stopEditingWhenCellsLoseFocus'] is True
+
