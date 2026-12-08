@@ -133,9 +133,9 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
                 children=[
                     page_head(),
                     action_bar(),
+                    html.Div(id="status", role="status"),
                     grid(),
                     html.Div(id="msg", className="muted", role="status", style={"marginTop": "6px"}),
-                    html.Div(id="status", role="status"),
                     history_drawer.drawer(),
                     import_preview.dialog(),
                 ],

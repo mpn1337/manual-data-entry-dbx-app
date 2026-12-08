@@ -40,7 +40,7 @@ body { margin:0; }
 .save-state.dirty::before { content:"\25CF "; color:#e0a100; }
 .showdel { display:flex; align-items:center; gap:6px; color:var(--mute); }
 .muted { color:var(--mute); font-size:12px; }
-.notice { margin:10px 24px 0; padding:8px 12px; border-radius:4px; font-size:13px; border-left:3px solid; }
+.notice { margin:0 24px 8px; padding:8px 12px; border-radius:4px; font-size:13px; border-left:3px solid; }
 .notice.ok { background:#e8f5ee; color:var(--ok); border-color:var(--ok); }
 .notice.err { background:#fdecea; color:var(--err); border-color:var(--err); }
 .notice ul { margin:4px 0 0; padding-left:18px; }

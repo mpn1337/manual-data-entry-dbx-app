@@ -125,6 +125,15 @@ def validate(table: Table, changes: ChangeSet, orig: dict[str, Row], lookups: di
     return errors
 
 
+def blocked_deletes(changes: ChangeSet, in_use: dict[int, dict[str, int]]) -> dict[str, list[str]]:
+    """Soft Deletes of rows still referenced by non-deleted rows elsewhere (row id -> table -> count)."""
+    errors: dict[str, list[str]] = {}
+    for key, row_id in changes.deletes:
+        for ref_table, n in in_use.get(row_id, {}).items():
+            errors.setdefault(key, []).append(f"Cannot delete: still used by {n} row(s) in {ref_table}")
+    return errors
+
+
 def by_column(table: Table, errors: dict[str, list[str]]) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
     """Split row errors into per-column messages (row key -> column -> message) and the unattributable rest."""
     cols: dict[str, dict[str, str]] = {}
