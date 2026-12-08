@@ -81,6 +81,14 @@ def import_button():
     )
 
 
+def download_buttons():
+    return [
+        html.Button("Download template", id="download-template", className="btn"),
+        html.Button("Export to Excel", id="download-export", className="btn"),
+        dcc.Download(id="download-file"),
+    ]
+
+
 def dialog():
     panels = _panels()
     tabs = html.Div(

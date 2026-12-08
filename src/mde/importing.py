@@ -5,7 +5,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from mde.config import Column, Table
 from mde.edits import ChangeSet, Row, coerce
@@ -26,6 +26,28 @@ class ImportPreview:
     unchanged: list[Row] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     changes: ChangeSet = field(default_factory=ChangeSet)
+
+
+def _workbook(table: Table, rows: list[Row]) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = table.name[:31]
+    ws.append([c.name for c in table.columns])
+    for row in rows:
+        ws.append([row.get(c.name) for c in table.columns])
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def build_template(table: Table) -> bytes:
+    """Empty workbook with a header row for the User-managed columns."""
+    return _workbook(table, [])
+
+
+def build_export(table: Table, rows: list[Row]) -> bytes:
+    """Workbook of the current (not deleted) rows that can be edited and re-imported."""
+    return _workbook(table, [r for r in rows if not r.get("is_deleted")])
 
 
 def _text(v: Any) -> Any:

@@ -10,7 +10,7 @@ src/mde/
   config.py       Managed Table config (tables/*.yaml) parsed into models
   ddl.py          DDL planning (pure)           migrate.py   migrate CLI
   edits.py        diff / validate / build SQL for a Save (pure)
-  importing.py    parse an Excel file into an Import Preview (pure)
+  importing.py    parse an Excel file into an Import Preview; build template/export workbooks (pure)
   grid.py         Grid column defs, SELECT SQL, access/role helpers (pure)
   state.py        UI state rules as pure functions (toolbar, lock, save state)
   history.py      Change History SQL + formatting

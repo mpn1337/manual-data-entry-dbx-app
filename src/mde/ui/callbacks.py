@@ -3,11 +3,12 @@
 import uuid
 
 import psycopg
-from dash import ClientsideFunction, Dash, Input, Output, State, callback_context, html, no_update
+from dash import ClientsideFunction, Dash, Input, Output, State, callback_context, dcc, html, no_update
 
 from mde.config import Table
 from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import column_defs
+from mde.importing import build_export, build_template
 from mde.repository import fetch_history, fetch_rows, save_changes
 from mde.state import action_bar_mode, changed_columns, save_state, selection_state, unsaved_summary
 from mde.ui import history_drawer
@@ -232,6 +233,26 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         cs = diff(table, orig or {}, edits or {})
         n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
         return html.Div(f"Saved {n} change(s).", className="notice ok"), (reload or 0) + 1, no_update
+
+    @app.callback(
+        Output("download-file", "data"),
+        Input("download-template", "n_clicks"),
+        Input("download-export", "n_clicks"),
+        State("table", "value"),
+        prevent_initial_call=True,
+    )
+    def download(_template, _export, name):
+        ctx = table_context(tables, name)
+        if ctx is None:
+            return no_update
+        token, email, table, role = ctx
+        if callback_context.triggered_id == "download-template":
+            return dcc.send_bytes(build_template(table), f"{table.name}_template.xlsx")
+        try:
+            rows, _ = fetch_rows(table, role, token, email, False, tables)
+        except psycopg.Error:
+            return no_update
+        return dcc.send_bytes(build_export(table, rows), f"{table.name}.xlsx")
 
     @app.callback(
         Output("history-panel", "children"),
