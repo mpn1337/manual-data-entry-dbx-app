@@ -83,7 +83,7 @@ def column_defs(
             if tables and c.lookup in tables:
                 target = f"{c.lookup}.{tables[c.lookup].business_key[0]}"
             d["headerTooltip"] = (
-                f"{'Business key (immutable) · ' if is_business_key else ''}Lookup → {target}, "
+                f"Lookup → {target}{' · Business key (immutable)' if is_business_key else ''}, "
                 f"{c.type}{'' if c.nullable else ', required'}"
             )
         if c.type in NUMERIC_TYPES:
