@@ -185,6 +185,13 @@ def parse_tables(documents: list[str | dict]) -> list[Table]:
             tcol = target.column_map[target.business_key[0]]
             if tcol.type != c.type:
                 raise ConfigError(f"table '{t.name}': lookup '{c.name}' type differs from '{c.lookup}.{tcol.name}'")
+            allowed = {row.get(tcol.name) for row in target.seed}
+            for i, row in enumerate(t.seed):
+                if row.get(c.name) is not None and row[c.name] not in allowed:
+                    raise ConfigError(
+                        f"table '{t.name}': seed row {i + 1}: '{c.name}' value {row[c.name]!r} "
+                        f"is not seeded in '{c.lookup}'"
+                    )
 
     ordered: list[Table] = []
     done: set[str] = set()

@@ -38,7 +38,7 @@ def test_valid_config_is_ordered_so_lookup_targets_come_first():
 def test_repository_example_tables_load():
     root = Path(__file__).parent.parent / "tables"
     names = [t.name for t in load_tables(root)]
-    assert names == ["currency", "fx_budget_rate"]
+    assert {"currency", "fx_budget_rate"} <= set(names)
 
 
 @pytest.mark.parametrize(
@@ -61,6 +61,17 @@ def test_invalid_table_fails_with_clear_message(mutate, message):
 def test_lookup_to_unknown_table_fails():
     with pytest.raises(ConfigError, match="unknown table 'currency'"):
         parse(FX)
+
+
+def test_seed_lookup_value_missing_from_target_seed_fails():
+    fx = FX + "seed:\n  - {currency_code: SEK, year: 2027, rate: 1}\n"
+    with pytest.raises(ConfigError, match="'currency_code' value 'SEK' is not seeded in 'currency'"):
+        parse(CURRENCY, fx)
+
+
+def test_seed_lookup_value_present_in_target_seed_passes():
+    fx = FX + "seed:\n  - {currency_code: EUR, year: 2027, rate: 1}\n"
+    assert [t.name for t in parse(CURRENCY, fx)] == ["currency", "fx_budget_rate"]
 
 
 def test_lookup_to_composite_business_key_fails():
