@@ -84,17 +84,25 @@ def test_new_nullable_column_is_added():
     assert 'ALTER TABLE "data_entry"."currency" ADD COLUMN "note" text' in out
 
 
-@pytest.mark.parametrize(
-    "mutate, message",
-    [
-        (lambda e: e["currency"].update(legacy=("text", True)), "drop column 'legacy'"),
-    ],
-)
-def test_destructive_diffs_are_refused(mutate, message):
+def test_omitted_column_is_dropped():
     existing = existing_currency()
-    mutate(existing)
-    with pytest.raises(DestructiveChangeError, match=message):
-        sql(CURRENCY, existing=existing)
+    existing["currency"]["legacy"] = ("text", True)
+    assert 'ALTER TABLE "data_entry"."currency" DROP COLUMN "legacy"' in sql(CURRENCY, existing=existing)
+
+
+class Data:
+    def __init__(self, converts=True, nulls=False):
+        self._converts, self._nulls = converts, nulls
+
+    def converts(self, table, column, sql_type):
+        return self._converts
+
+    def has_nulls(self, table, column):
+        return self._nulls
+
+
+def run(*docs, existing, data=None, lookups=()):
+    return "\n".join(plan(parse_tables(list(docs)), existing, data, lookups))
 
 
 def with_column(col):
@@ -132,26 +140,78 @@ def test_varchar_growth_is_widening_but_shrinking_is_not():
     assert not _is_widening("bigint", "integer")
 
 
-def test_lossy_type_change_is_still_refused():
-    doc = CURRENCY.replace("{name: description, type: text}", "{name: description, type: integer}")
+INT_DESCRIPTION = CURRENCY.replace("{name: description, type: text}", "{name: description, type: integer}")
+
+
+def test_lossy_type_change_applies_only_when_all_rows_convert():
+    existing = existing_currency()
+    out = run(INT_DESCRIPTION, existing=existing, data=Data(converts=True))
+    assert 'ALTER COLUMN "description" TYPE integer USING "description"::integer' in out
+    with pytest.raises(DestructiveChangeError, match=r"cannot change type of 'description'.*do not all convert"):
+        run(INT_DESCRIPTION, existing=existing, data=Data(converts=False))
+
+
+def test_lossy_type_change_is_refused_without_data_to_check():
     with pytest.raises(DestructiveChangeError, match="change type of 'description'"):
-        sql(doc, existing=existing_currency())
+        sql(INT_DESCRIPTION, existing=existing_currency())
 
 
-def test_dropping_not_null_is_applied_and_adding_it_is_refused():
+NOT_NULL_DESCRIPTION = CURRENCY.replace(
+    "{name: description, type: text}", "{name: description, type: text, nullable: false}"
+)
+
+
+def test_dropping_not_null_is_applied():
     existing = existing_currency()
     existing["currency"]["description"] = ("text", False)
     assert 'ALTER COLUMN "description" DROP NOT NULL' in sql(CURRENCY, existing=existing)
-    doc = CURRENCY.replace("{name: description, type: text}", "{name: description, type: text, nullable: false}")
-    with pytest.raises(DestructiveChangeError, match="nullability of 'description'"):
-        sql(doc, existing=existing_currency())
 
 
-def test_table_in_database_but_not_in_config_is_refused():
+def test_making_column_not_null_needs_no_nulls_or_a_default():
+    existing = existing_currency()
+    out = run(NOT_NULL_DESCRIPTION, existing=existing, data=Data(nulls=False))
+    assert 'ALTER COLUMN "description" SET NOT NULL' in out
+    with pytest.raises(DestructiveChangeError, match=r"cannot make 'description' not-null.*NULLs"):
+        run(NOT_NULL_DESCRIPTION, existing=existing, data=Data(nulls=True))
+    with_default = NOT_NULL_DESCRIPTION.replace("nullable: false}", "nullable: false, default: n/a}")
+    out = run(with_default, existing=existing, data=Data(nulls=True))
+    assert """SET "description" = 'n/a' WHERE "description" IS NULL""" in out
+    assert out.index("IS NULL") < out.index("SET NOT NULL")
+
+
+def test_omitted_table_is_dropped_and_change_history_is_kept():
     existing = existing_currency()
     existing["orphan"] = {"id": ("bigint", False)}
-    with pytest.raises(DestructiveChangeError, match="table 'orphan'"):
-        sql(CURRENCY, existing=existing)
+    out = sql(CURRENCY, existing=existing)
+    assert 'DROP TABLE IF EXISTS "data_entry"."orphan" CASCADE' in out
+    assert 'DROP TABLE IF EXISTS "data_entry"."currency"' not in out
+    assert "DROP TABLE" not in out.replace('DROP TABLE IF EXISTS "data_entry"."orphan" CASCADE', "")
+    assert "change_history" in out and 'DROP TABLE IF EXISTS "data_entry"."change_history"' not in out
+
+
+def test_dropping_a_table_other_tables_look_up_is_refused():
+    existing = existing_currency()
+    existing["fx"] = {"id": ("bigint", False), "currency_code": ("text", False), "year": ("integer", False)}
+    fx_plain = FX.replace(", lookup: currency", "")
+    lookups = [("fx", "currency_code", "currency")]
+    with pytest.raises(DestructiveChangeError, match=r"cannot drop.*'fx.currency_code' looks it up"):
+        run(fx_plain, existing=existing, lookups=lookups)
+
+
+def test_dropping_a_lookup_table_together_with_its_referencing_column_is_allowed():
+    existing = existing_currency()
+    existing["fx"] = {"id": ("bigint", False), "currency_code": ("text", False), "year": ("integer", False)}
+    fx_no_code = """
+name: fx
+access: {read: [users], edit: [admins]}
+columns:
+  - {name: year, type: integer, nullable: false}
+business_key: [year]
+"""
+    lookups = [("fx", "currency_code", "currency")]
+    out = run(fx_no_code, existing=existing, lookups=lookups)
+    assert 'DROP TABLE IF EXISTS "data_entry"."currency" CASCADE' in out
+    assert 'DROP COLUMN "currency_code"' in out
 
 
 def test_lookup_target_is_readable_by_referencing_tables_groups():
