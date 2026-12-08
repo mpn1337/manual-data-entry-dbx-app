@@ -52,6 +52,17 @@ class Column(BaseModel):
     regex: str | None = None
     allowed_values: list[Any] | None = None
     lookup: str | None = None
+    # Required to add a NOT NULL column to an existing table; backfills existing rows.
+    default: str | int | float | bool | None = None
+    # Previous column name; renames the column in place so its data is kept.
+    renamed_from: str | None = None
+
+    @field_validator("renamed_from")
+    @classmethod
+    def _renamed_from(cls, v: str | None) -> str | None:
+        if v is not None and not IDENTIFIER.fullmatch(v):
+            raise ValueError(f"invalid identifier '{v}'")
+        return v
 
     @field_validator("name")
     @classmethod
@@ -101,11 +112,13 @@ class Table(BaseModel):
     columns: list[Column] = Field(min_length=1)
     business_key: list[str] = Field(min_length=1)
     seed: list[dict[str, Any]] = []
+    # Previous table name; renames the table in place so its rows, history and Lookups are kept.
+    renamed_from: str | None = None
 
-    @field_validator("name")
+    @field_validator("name", "renamed_from")
     @classmethod
-    def _name(cls, v: str) -> str:
-        if not IDENTIFIER.fullmatch(v):
+    def _name(cls, v: str | None) -> str | None:
+        if v is not None and not IDENTIFIER.fullmatch(v):
             raise ValueError(f"invalid table name '{v}'")
         return v
 
