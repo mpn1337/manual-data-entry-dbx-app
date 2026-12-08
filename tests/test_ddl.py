@@ -124,6 +124,6 @@ def test_change_history_has_row_level_security_per_group():
 
 
 def test_change_history_gets_import_batch_column_and_trigger_records_it():
-    out = "\n".join(sql(CURRENCY, FX))
+    out = sql(CURRENCY, FX)
     assert "ADD COLUMN IF NOT EXISTS import_batch_id text" in out
     assert "current_setting('app.import_batch', true)" in out
