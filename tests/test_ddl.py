@@ -1,7 +1,7 @@
 import pytest
 
 from mde.config import parse_tables
-from mde.ddl import DestructiveChangeError, plan
+from mde.ddl import DestructiveChangeError, _is_widening, plan
 
 CURRENCY = """
 name: currency
@@ -88,8 +88,6 @@ def test_new_nullable_column_is_added():
     "mutate, message",
     [
         (lambda e: e["currency"].update(legacy=("text", True)), "drop column 'legacy'"),
-        (lambda e: e["currency"].update(description=("integer", True)), "change type of 'description'"),
-        (lambda e: e["currency"].update(description=("text", False)), "nullability of 'description'"),
     ],
 )
 def test_destructive_diffs_are_refused(mutate, message):
@@ -99,9 +97,53 @@ def test_destructive_diffs_are_refused(mutate, message):
         sql(CURRENCY, existing=existing)
 
 
+def with_column(col):
+    return CURRENCY.replace("business_key", f"  - {col}\nbusiness_key")
+
+
 def test_new_not_null_column_on_existing_table_is_refused():
-    doc = CURRENCY.replace("business_key", "  - {name: note, type: text, nullable: false}\nbusiness_key")
-    with pytest.raises(DestructiveChangeError, match="not-null column 'note'"):
+    doc = with_column("{name: note, type: text, nullable: false}")
+    with pytest.raises(DestructiveChangeError, match=r"not-null column 'note'.*explicit default"):
+        sql(doc, existing=existing_currency())
+
+
+def test_new_not_null_column_with_default_is_added_and_backfills():
+    doc = with_column("{name: note, type: text, nullable: false, default: n/a}")
+    out = sql(doc, existing=existing_currency())
+    assert """ALTER TABLE "data_entry"."currency" ADD COLUMN "note" text DEFAULT 'n/a' NOT NULL""" in out
+    doc = with_column("{name: rank, type: integer, nullable: false, default: 0}")
+    assert 'ADD COLUMN "rank" integer DEFAULT 0 NOT NULL' in sql(doc, existing=existing_currency())
+
+
+@pytest.mark.parametrize(
+    "db_type, col_type",
+    [("integer", "bigint"), ("integer", "text"), ("boolean", "text")],
+)
+def test_lossless_type_widening_is_applied(db_type, col_type):
+    existing = existing_currency()
+    existing["currency"]["description"] = (db_type, True)
+    doc = CURRENCY.replace("{name: description, type: text}", f"{{name: description, type: {col_type}}}")
+    assert f'ALTER COLUMN "description" TYPE {col_type}' in sql(doc, existing=existing)
+
+
+def test_varchar_growth_is_widening_but_shrinking_is_not():
+    assert _is_widening("character varying(10)", "varchar(20)")
+    assert not _is_widening("character varying(20)", "varchar(10)")
+    assert not _is_widening("bigint", "integer")
+
+
+def test_lossy_type_change_is_still_refused():
+    doc = CURRENCY.replace("{name: description, type: text}", "{name: description, type: integer}")
+    with pytest.raises(DestructiveChangeError, match="change type of 'description'"):
+        sql(doc, existing=existing_currency())
+
+
+def test_dropping_not_null_is_applied_and_adding_it_is_refused():
+    existing = existing_currency()
+    existing["currency"]["description"] = ("text", False)
+    assert 'ALTER COLUMN "description" DROP NOT NULL' in sql(CURRENCY, existing=existing)
+    doc = CURRENCY.replace("{name: description, type: text}", "{name: description, type: text, nullable: false}")
+    with pytest.raises(DestructiveChangeError, match="nullability of 'description'"):
         sql(doc, existing=existing_currency())
 
 

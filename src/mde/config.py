@@ -52,6 +52,8 @@ class Column(BaseModel):
     regex: str | None = None
     allowed_values: list[Any] | None = None
     lookup: str | None = None
+    # Required to add a NOT NULL column to an existing table; backfills existing rows.
+    default: str | int | float | bool | None = None
 
     @field_validator("name")
     @classmethod

@@ -1,5 +1,7 @@
 """Generate idempotent DDL for Managed Tables; refuse destructive changes."""
 
+import re
+
 from mde.config import SQL_TYPES, Table
 
 SCHEMA = "data_entry"
@@ -25,8 +27,34 @@ def qt(table: str) -> str:
     return f"{q(SCHEMA)}.{q(table)}"
 
 
+def _default(c) -> str:
+    v = c.default
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return f" DEFAULT {'true' if v else 'false'}"
+    if isinstance(v, (int, float)):
+        return f" DEFAULT {v}"
+    return f" DEFAULT {lit(v)}"
+
+
 def _col_def(c) -> str:
-    return f"{q(c.name)} {SQL_TYPES[c.type]}" + ("" if c.nullable else " NOT NULL")
+    return f"{q(c.name)} {SQL_TYPES[c.type]}" + _default(c) + ("" if c.nullable else " NOT NULL")
+
+
+def _varchar_len(db_type: str) -> int | None:
+    m = re.fullmatch(r"(?:character varying|varchar)\((\d+)\)", db_type)
+    return int(m.group(1)) if m else None
+
+
+def _is_widening(db_type: str, sql_type: str) -> bool:
+    """Lossless type change: anything to text, int to bigint, varchar(n) to a larger varchar."""
+    if sql_type == "text":
+        return True
+    if (db_type, sql_type) == ("integer", "bigint"):
+        return True
+    old, new = _varchar_len(db_type), _varchar_len(sql_type)
+    return old is not None and new is not None and new > old
 
 
 def _create_table(t: Table) -> str:
@@ -62,20 +90,27 @@ def _check_existing(t: Table, existing: dict[str, tuple[str, bool]]) -> list[str
     stmts = []
     for name, c in wanted.items():
         if name not in existing:
-            if not c.nullable:
+            if not c.nullable and c.default is None:
                 raise DestructiveChangeError(
-                    f"table '{t.name}': cannot add not-null column '{name}' to an existing table"
+                    f"table '{t.name}': cannot add not-null column '{name}' to an existing table "
+                    "without an explicit default"
                 )
             stmts.append(f"ALTER TABLE {qt(t.name)} ADD COLUMN {_col_def(c)}")
             continue
         sql_type = SQL_TYPES[c.type]
         db_type, db_nullable = existing[name]
         if db_type != INFO_TYPES.get(sql_type, sql_type):
-            raise DestructiveChangeError(
-                f"table '{t.name}': would change type of '{name}' from {db_type} to {sql_type}"
+            if not _is_widening(db_type, sql_type):
+                raise DestructiveChangeError(
+                    f"table '{t.name}': would change type of '{name}' from {db_type} to {sql_type}"
+                )
+            stmts.append(
+                f"ALTER TABLE {qt(t.name)} ALTER COLUMN {q(name)} TYPE {sql_type} USING {q(name)}::{sql_type}"
             )
-        if db_nullable != c.nullable:
+        if db_nullable and not c.nullable:
             raise DestructiveChangeError(f"table '{t.name}': would change nullability of '{name}'")
+        if not db_nullable and c.nullable:
+            stmts.append(f"ALTER TABLE {qt(t.name)} ALTER COLUMN {q(name)} DROP NOT NULL")
     return stmts
 
 
