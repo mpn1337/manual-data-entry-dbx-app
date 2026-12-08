@@ -2,7 +2,7 @@ name: currency
 description: ISO currencies
 access:
   read: [users]
-  edit: [users]
+  edit: [users, admins]
 columns:
   - {name: currency_code, type: text, nullable: false, ownership: user, regex: '^[A-Z]{3}$'}
   - {name: description, type: text, ownership: user}
