@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from mde.config import SQL_TYPES, Table
-from mde.ddl import _is_widening
+from mde.ddl import is_widening
 
 Kind = Literal["additive", "destructive", "refused"]
 
@@ -39,7 +39,7 @@ def _column_changes(old: Table, new: Table) -> list[SchemaChange]:
         if previous.name != c.name:
             add("additive", c.name, f"rename column '{previous.name}' to '{c.name}'")
         if previous.type != c.type:
-            if _is_widening(SQL_TYPES[previous.type], SQL_TYPES[c.type]):
+            if is_widening(SQL_TYPES[previous.type], SQL_TYPES[c.type]):
                 add("additive", c.name, f"widen '{c.name}' from {previous.type} to {c.type}")
             else:
                 add("destructive", c.name, f"lossy type change of '{c.name}' from {previous.type} to {c.type}")

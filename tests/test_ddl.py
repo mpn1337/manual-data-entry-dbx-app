@@ -1,7 +1,7 @@
 import pytest
 
 from mde.config import parse_tables
-from mde.ddl import DestructiveChangeError, _is_widening, plan
+from mde.ddl import DestructiveChangeError, is_widening, plan
 
 CURRENCY = """
 name: currency
@@ -134,10 +134,10 @@ def test_lossless_type_widening_is_applied(db_type, col_type):
     assert f'ALTER COLUMN "description" TYPE {col_type}' in sql(doc, existing=existing)
 
 
-def test_varchar_growth_is_widening_but_shrinking_is_not():
-    assert _is_widening("character varying(10)", "varchar(20)")
-    assert not _is_widening("character varying(20)", "varchar(10)")
-    assert not _is_widening("bigint", "integer")
+def test_varchar_growthis_widening_but_shrinking_is_not():
+    assert is_widening("character varying(10)", "varchar(20)")
+    assert not is_widening("character varying(20)", "varchar(10)")
+    assert not is_widening("bigint", "integer")
 
 
 INT_DESCRIPTION = CURRENCY.replace("{name: description, type: text}", "{name: description, type: integer}")

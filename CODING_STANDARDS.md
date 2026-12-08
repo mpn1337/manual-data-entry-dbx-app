@@ -66,7 +66,7 @@ This applies to: `ui/layout.py`, `ui/callbacks.py` output that changes markup, `
 - All SQL runs through `repository.py` (or pure SQL builders in `edits`/`grid`/`ddl`/`history`), always as the user's Access Group role with the user's token (ADR 0002).
 - Short-lived connection per request via `infra.lakebase.connect`; Save is one transaction (all or nothing).
 - Quote identifiers with `ddl.q`/`qt`; pass values as parameters, never interpolate.
-- Schema changes go through `tables/*.yaml` + `migrate`; destructive diffs are refused.
+- Schema changes go through `tables/*.yaml` + `migrate`; `migrate` applies Additive and Destructive Changes, and refuses only changes that cannot be applied safely (ADR 0003).
 
 ## Python
 

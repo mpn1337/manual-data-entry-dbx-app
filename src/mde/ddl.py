@@ -29,15 +29,17 @@ def qt(table: str) -> str:
     return f"{q(SCHEMA)}.{q(table)}"
 
 
-def _default(c) -> str:
+def _default_literal(c) -> str:
     v = c.default
-    if v is None:
-        return ""
     if isinstance(v, bool):
-        return f" DEFAULT {'true' if v else 'false'}"
+        return "true" if v else "false"
     if isinstance(v, (int, float)):
-        return f" DEFAULT {v}"
-    return f" DEFAULT {lit(v)}"
+        return str(v)
+    return lit(v)
+
+
+def _default(c) -> str:
+    return "" if c.default is None else f" DEFAULT {_default_literal(c)}"
 
 
 def _col_def(c) -> str:
@@ -49,7 +51,7 @@ def _varchar_len(db_type: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _is_widening(db_type: str, sql_type: str) -> bool:
+def is_widening(db_type: str, sql_type: str) -> bool:
     """Lossless type change: anything to text, int to bigint, varchar(n) to a larger varchar."""
     if sql_type == "text":
         return True
@@ -129,7 +131,7 @@ def _check_existing(t: Table, existing: dict[str, tuple[str, bool]], data: DataP
         sql_type = SQL_TYPES[c.type]
         db_type, db_nullable = existing[name]
         if db_type != INFO_TYPES.get(sql_type, sql_type):
-            if not _is_widening(db_type, sql_type) and not data.converts(t.name, name, sql_type):
+            if not is_widening(db_type, sql_type) and not data.converts(t.name, name, sql_type):
                 raise DestructiveChangeError(
                     f"table '{t.name}': cannot change type of '{name}' from {db_type} to {sql_type}: "
                     "existing rows do not all convert"
@@ -138,7 +140,7 @@ def _check_existing(t: Table, existing: dict[str, tuple[str, bool]], data: DataP
         if db_nullable and not c.nullable:
             if c.default is not None:
                 stmts.append(
-                    f"UPDATE {qt(t.name)} SET {q(name)} = {_default(c)[len(' DEFAULT ') :]} WHERE {q(name)} IS NULL"
+                    f"UPDATE {qt(t.name)} SET {q(name)} = {_default_literal(c)} WHERE {q(name)} IS NULL"
                 )
             elif data.has_nulls(t.name, name):
                 raise DestructiveChangeError(
