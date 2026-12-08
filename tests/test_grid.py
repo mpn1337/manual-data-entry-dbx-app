@@ -102,10 +102,19 @@ def test_lookup_columns_use_a_dropdown_of_the_given_values():
 
 
 def test_lookup_headers_are_tagged_and_tooltip_names_the_target():
-    cols = {c["field"]: c for c in column_defs(CURRENCY_FK)}
+    tables = parse_tables(
+        [
+            "name: currency\naccess: {read: [], edit: [a]}\n"
+            "columns:\n  - {name: currency_code, type: text, nullable: false}\nbusiness_key: [currency_code]\n",
+            "name: fx\naccess: {read: [], edit: [a]}\n"
+            "columns:\n  - {name: currency_code, type: text, nullable: false, lookup: currency}\n"
+            "business_key: [currency_code]\n",
+        ]
+    )
+    cols = {c["field"]: c for c in column_defs(tables[1], tables=tables)}
     d = cols["currency_code"]
     assert d["headerClass"] == ["header-business-key", "header-tag-bk", "header-tag-fk"]
-    assert d["headerTooltip"].startswith("Business key (immutable) · Lookup → currency")
+    assert d["headerTooltip"].startswith("Business key (immutable) · Lookup → currency.currency_code")
 
 
 def test_select_sql_hides_soft_deleted_rows_unless_asked():

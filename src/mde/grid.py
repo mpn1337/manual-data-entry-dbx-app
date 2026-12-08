@@ -38,7 +38,9 @@ ERROR_TOOLTIP = "params.data && params.data._errors ? params.data._errors[params
 INVALID_RULE = '!!params.data._new && (params.value == null || params.value === "")'
 
 
-def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True) -> list[dict]:
+def column_defs(
+    table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True, tables: list[Table] | None = None
+) -> list[dict]:
     """ag-grid column definitions. The Surrogate Key (id) is omitted; system-managed columns are read-only.
 
     Behaviour comes from column metadata (managed_by / editable). The Business Key is editable only on unsaved
@@ -77,8 +79,12 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             d["headerTooltip"] = f"Business key (immutable), {c.type}{'' if c.nullable else ', required'}"
         if c.lookup:
             d["headerClass"] = [*d.get("headerClass", []), "header-tag-fk"]
+            target = c.lookup
+            by_name = {t.name: t for t in tables or []}
+            if c.lookup in by_name:
+                target = f"{c.lookup}.{by_name[c.lookup].business_key[0]}"
             d["headerTooltip"] = (
-                f"{'Business key (immutable) · ' if is_business_key else ''}Lookup → {c.lookup}, "
+                f"{'Business key (immutable) · ' if is_business_key else ''}Lookup → {target}, "
                 f"{c.type}{'' if c.nullable else ', required'}"
             )
         if c.type in NUMERIC_TYPES:
