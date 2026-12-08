@@ -46,13 +46,19 @@ These are enforced by `tests/test_architecture.py`.
 | Browser JS | `assets/clientside.js`, wired with `ClientsideFunction("mde", ...)` |
 | New Managed Table | `tables/*.yaml` |
 
+## UI changes: modern-web-guidance (mandatory)
+
+Any change to what the user sees or how it behaves in the browser must start with the `modern-web-guidance` skill (install once: `npx modern-web-guidance@latest install`). Invoke it **before writing the code** and follow its guidance. Web APIs evolve quickly, so do not rely on memory.
+
+This applies to: `ui/layout.py`, `ui/callbacks.py` output that changes markup, `assets/app.css`, `assets/clientside.js`, and grid options/column styling.
+
 ## Dash conventions
 
 - Never embed CSS/JS in Python or patch `index_string`; use `assets/`.
 - Layouts are built by functions that take data as arguments; no global mutable state. Tables are injected (`register_callbacks(app, tables)`), not imported as globals.
 - Callbacks stay thin: read inputs, call a pure function or the repository, shape outputs. Put decisions in `state`/`edits` so they are unit-tested without Dash.
 - User identity comes only from `ui/session.py`; check access on every callback that touches data.
-- Follow `modern-web-guidance` for any HTML/CSS/JS change.
+- Follow the "UI changes" section above for any HTML/CSS/JS change.
 
 ## Database and Lakebase
 
@@ -76,11 +82,12 @@ These are enforced by `tests/test_architecture.py`.
 
 ## New features / changes
 
-1. Express the rule in a pure module with a test.
-2. Add data access in `repository.py` if needed.
-3. Add markup in `ui/layout.py`, styles in `assets/app.css`, glue in `ui/callbacks.py`.
-4. Update `GLOSSARY.md` for new domain terms; add an ADR for load-bearing decisions.
-5. Run ruff + pytest, then deploy per `CLAUDE.md` (v2 resources only).
+1. For UI changes, invoke `modern-web-guidance` first (see "UI changes").
+2. Express the rule in a pure module with a test.
+3. Add data access in `repository.py` if needed.
+4. Add markup in `ui/layout.py`, styles in `assets/app.css`, glue in `ui/callbacks.py`.
+5. Update `GLOSSARY.md` for new domain terms; add an ADR for load-bearing decisions.
+6. Run ruff + pytest, then deploy per `CLAUDE.md` (v2 resources only).
 
 ## Anti-patterns
 
