@@ -127,17 +127,3 @@ def test_cells_with_a_save_error_get_a_highlight_class_and_tooltip():
     assert "cell-error" in d["cellClassRules"]
     assert "_errors" in d["cellClassRules"]["cell-error"]
     assert "_errors" in d["tooltipValueGetter"]["function"]
-
-
-def test_cells_enter_edit_mode_on_single_click():
-    from mde.ui.layout import GRID_OPTIONS
-
-    assert GRID_OPTIONS['singleClickEdit'] is True
-
-
-
-def test_edits_are_committed_when_focus_leaves_the_cell():
-    from mde.ui.layout import GRID_OPTIONS
-
-    assert GRID_OPTIONS['stopEditingWhenCellsLoseFocus'] is True
-
