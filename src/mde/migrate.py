@@ -30,19 +30,23 @@ def introspect(conn: psycopg.Connection) -> ExistingSchema:
 def seed(conn: psycopg.Connection, tables: list[Table]) -> list[str]:
     seeded = []
     for t in tables:
-        if not t.seed or conn.execute(f"SELECT 1 FROM {qt(t.name)} LIMIT 1").fetchone():
+        if not t.seed:
             continue
+        inserted = 0
         for row in t.seed:
             cols = list(row)
-            conn.execute(
-                sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            cur = conn.execute(
+                sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO NOTHING").format(
                     sql.SQL(qt(t.name)),
                     sql.SQL(", ").join(sql.SQL(q(c)) for c in cols),
                     sql.SQL(", ").join(sql.Placeholder() for _ in cols),
+                    sql.SQL(", ").join(sql.SQL(q(k)) for k in t.business_key),
                 ),
                 [row[c] for c in cols],
             )
-        seeded.append(t.name)
+            inserted += cur.rowcount
+        if inserted:
+            seeded.append(t.name)
     return seeded
 
 

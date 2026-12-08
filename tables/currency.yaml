@@ -11,3 +11,5 @@ seed:
   - {currency_code: EUR, description: Euro}
   - {currency_code: USD, description: US dollar}
   - {currency_code: GBP, description: Pound sterling}
+  - {currency_code: DKK, description: Danish krone}
+  - {currency_code: SEK, description: Swedish krona}
