@@ -147,3 +147,32 @@ def test_row_cap(monkeypatch):
 def test_blank_cell_on_matched_row_keeps_current_value():
     p = run(HEAD, ("EUR", 2026, 7.6, None))
     assert not p.blocked and p.changed[0].values["comment"] == "old"
+
+
+def test_soft_deleted_match_is_restored_and_updated_not_changed():
+    current = {**CURRENT, "3": {"id": 3, "currency_code": "NOK", "year": 2026, "rate": Decimal("1"), "comment": None,
+                                "is_deleted": True, "recorded_at": "t3"}}
+    p = preview(FX, xlsx(HEAD, ("NOK", 2026, 2, None)), current, {})
+    (r,) = p.restored
+    assert r.id == 3 and r.changes == {"rate": (Decimal("1"), Decimal("2"))}
+    assert p.changes.restores[0][:2] == ("3", 3) and not p.changed and not p.changes.updates
+
+
+def test_soft_deleted_match_without_other_changes_is_still_restored():
+    current = {"3": {"id": 3, "currency_code": "NOK", "year": 2026, "rate": Decimal("1"), "comment": None,
+                     "is_deleted": True}}
+    p = preview(FX, xlsx(HEAD, ("NOK", 2026, 1, None)), current, {})
+    assert len(p.restored) == 1 and not p.unchanged
+
+
+def test_preview_records_versions_of_rows_it_will_touch():
+    current = {"1": {**CURRENT["1"], "recorded_at": "v1"}, "2": {**CURRENT["2"], "recorded_at": "v2"}}
+    p = preview(FX, xlsx(HEAD, ("EUR", 2026, 9, "old"), ("USD", 2026, 6.9, None)), current, {})
+    assert p.versions == {1: "v1"}
+
+
+def test_stale_ids_flags_changed_and_vanished_rows():
+    from mde.importing import stale_ids
+
+    assert stale_ids({1: "a", 2: "b", 3: "c"}, {1: "a", 2: "x"}) == [2, 3]
+    assert stale_ids({1: "a"}, {1: "a"}) == []

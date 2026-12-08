@@ -1,5 +1,6 @@
 """Reads and writes of Managed Table data, one short-lived connection per request (ADR 0002)."""
 
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from mde.ddl import q, qt
 from mde.edits import build_statements, describe_db_error, diff, validate
 from mde.grid import select_sql
 from mde.history import HISTORY_SQL, history_lines
+from mde.importing import ImportPreview, stale_ids
 from mde.infra.lakebase import connect
 
 
@@ -70,6 +72,37 @@ def save_changes(
             msg = describe_db_error(e.sqlstate, str(e).splitlines()[0] if str(e) else type(e).__name__)
             return {key or "": [msg]}
     return {}
+
+
+def apply_import(
+    table: Table, role: str, token: str, email: str, import_preview: ImportPreview, batch_id: str | None = None
+) -> list[str]:
+    """Apply an Import Preview's ChangeSet as one atomic Save. Returns error messages; empty means applied."""
+    if role not in table.access.edit:
+        return ["You have read-only access to this table"]
+    if import_preview.blocked:
+        return ["The Import has invalid rows and cannot be applied"]
+    if not import_preview.changes:
+        return []
+    batch = batch_id or str(uuid.uuid4())
+    key = None
+    try:
+        with connect(role, token) as conn, conn.transaction():
+            if import_preview.versions:
+                ids = list(import_preview.versions)
+                rows = conn.execute(
+                    f"SELECT {q('id')}, {q('recorded_at')} FROM {qt(table.name)} WHERE {q('id')} = ANY(%s) FOR UPDATE",
+                    (ids,),
+                ).fetchall()
+                if stale_ids(import_preview.versions, {r[0]: _plain(r[1]) for r in rows}):
+                    return ["Rows changed since the preview. Please upload the file again."]
+            for stmt in build_statements(table, import_preview.changes, email, datetime.now(UTC), batch):
+                key = stmt.key
+                conn.execute(stmt.sql, stmt.params)
+    except psycopg.Error as e:
+        msg = describe_db_error(e.sqlstate, str(e).splitlines()[0] if str(e) else type(e).__name__)
+        return [f"{msg} (row {key})" if key else msg]
+    return []
 
 
 def _plain(v):

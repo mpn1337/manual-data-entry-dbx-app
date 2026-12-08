@@ -121,3 +121,9 @@ def test_change_history_has_row_level_security_per_group():
     out = sql(CURRENCY, FX)
     assert 'ALTER TABLE "data_entry"."change_history" ENABLE ROW LEVEL SECURITY' in out
     assert "table_name IN ('currency', 'fx')" in out
+
+
+def test_change_history_gets_import_batch_column_and_trigger_records_it():
+    out = "\n".join(sql(CURRENCY, FX))
+    assert "ADD COLUMN IF NOT EXISTS import_batch_id text" in out
+    assert "current_setting('app.import_batch', true)" in out

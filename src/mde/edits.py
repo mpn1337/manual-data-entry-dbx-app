@@ -16,9 +16,10 @@ class ChangeSet:
     inserts: list[tuple[str, Row]] = field(default_factory=list)  # (key, values)
     updates: list[tuple[str, int, Row]] = field(default_factory=list)  # (key, id, values)
     deletes: list[tuple[str, int]] = field(default_factory=list)  # (key, id) -> Soft Delete
+    restores: list[tuple[str, int, Row]] = field(default_factory=list)  # (key, id, values) -> Restore and update
 
     def __bool__(self) -> bool:
-        return bool(self.inserts or self.updates or self.deletes)
+            return bool(self.inserts or self.updates or self.deletes or self.restores)
 
 
 @dataclass
@@ -147,9 +148,16 @@ def clear_cell_error(row: Row, column: str) -> Row:
     return {**row, "_errors": {k: v for k, v in row["_errors"].items() if k != column}}
 
 
-def build_statements(table: Table, changes: ChangeSet, user: str, now: datetime) -> list[Statement]:
-    """Statements to run in one transaction. recorded_at/recorded_by are set by the application."""
+def build_statements(
+    table: Table, changes: ChangeSet, user: str, now: datetime, import_batch: str | None = None
+) -> list[Statement]:
+    """Statements to run in one transaction. recorded_at/recorded_by are set by the application.
+
+    `import_batch` tags every Change History row written by the transaction as part of one Import.
+    """
     stmts = [Statement(None, "SELECT set_config('app.user', %s, true)", (user,))]
+    if import_batch:
+        stmts.append(Statement(None, "SELECT set_config('app.import_batch', %s, true)", (import_batch,)))
     names = [c.name for c in table.columns]
     for key, values in changes.inserts:
         coerced, _ = _coerced(table, values)
@@ -170,6 +178,17 @@ def build_statements(table: Table, changes: ChangeSet, user: str, now: datetime)
             Statement(
                 key,
                 f"UPDATE {qt(table.name)} SET {', '.join(q(c) + ' = %s' for c in sets)} WHERE {q('id')} = %s",
+                (*(coerced[n] for n in names), now, user, row_id),
+            )
+        )
+    for key, row_id, values in changes.restores:
+        coerced, _ = _coerced(table, values)
+        sets = [*names, "recorded_at", "recorded_by"]
+        stmts.append(
+            Statement(
+                key,
+                f"UPDATE {qt(table.name)} SET {', '.join(q(c) + ' = %s' for c in sets)}, "
+                f"{q('is_deleted')} = false WHERE {q('id')} = %s",
                 (*(coerced[n] for n in names), now, user, row_id),
             )
         )

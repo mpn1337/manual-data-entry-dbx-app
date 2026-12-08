@@ -19,6 +19,14 @@ class ChangedRow:
     changes: dict[str, tuple[Any, Any]]  # column -> (old, new)
 
 
+@dataclass
+class RestoredRow:
+    key: str
+    id: int
+    values: Row
+    changes: dict[str, tuple[Any, Any]]  # column -> (old, new); empty when only restored
+
+
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 10_000
 
@@ -34,6 +42,8 @@ class ImportPreview:
     new: list[Row] = field(default_factory=list)
     changed: list[ChangedRow] = field(default_factory=list)
     unchanged: list[Row] = field(default_factory=list)
+    restored: list[RestoredRow] = field(default_factory=list)
+    versions: dict[int, Any] = field(default_factory=dict)  # row id -> recorded_at seen, for stale detection
     warnings: list[str] = field(default_factory=list)
     changes: ChangeSet = field(default_factory=ChangeSet)
     invalid: list[InvalidRow] = field(default_factory=list)
@@ -146,10 +156,22 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
             out.changes.inserts.append((f"import-{len(out.new)}", values))
             continue
         diffs = {n: (cur.get(n), v) for n, v in given.items() if cur.get(n) != v}
+        if cur.get("is_deleted"):
+            values = {c.name: given.get(c.name, cur.get(c.name)) for c in table.columns}
+            out.restored.append(RestoredRow(key, int(cur["id"]), values, diffs))
+            out.changes.restores.append((key, int(cur["id"]), values))
+            out.versions[int(cur["id"])] = cur.get("recorded_at")
+            continue
         if not diffs:
             out.unchanged.append(cur)
             continue
         values = {c.name: given.get(c.name, cur.get(c.name)) for c in table.columns}
         out.changed.append(ChangedRow(key, int(cur["id"]), values, diffs))
         out.changes.updates.append((key, int(cur["id"]), values))
+        out.versions[int(cur["id"])] = cur.get("recorded_at")
     return out
+
+
+def stale_ids(seen: dict[int, Any], actual: dict[int, Any]) -> list[int]:
+    """Ids of rows whose version changed (or that vanished) between the Import Preview and now."""
+    return sorted(i for i, v in seen.items() if i not in actual or str(actual[i]) != str(v))

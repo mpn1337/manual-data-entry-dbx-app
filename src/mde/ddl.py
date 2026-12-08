@@ -83,12 +83,12 @@ TRIGGER_FUNCTION = f"""CREATE OR REPLACE FUNCTION {q(SCHEMA)}.record_change() RE
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = {SCHEMA}, pg_temp AS $fn$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    INSERT INTO {q(SCHEMA)}.change_history (table_name, row_id, operation, changed_by, new_values)
-    VALUES (TG_TABLE_NAME, NEW.id, TG_OP, coalesce(current_setting('app.user', true), current_user), to_jsonb(NEW));
+    INSERT INTO {q(SCHEMA)}.change_history     (table_name, row_id, operation, changed_by, new_values, import_batch_id)
+        VALUES (TG_TABLE_NAME, NEW.id, TG_OP, coalesce(current_setting('app.user', true), current_user), to_jsonb(NEW), nullif(current_setting('app.import_batch', true), ''));
     RETURN NEW;
   ELSIF TG_OP = 'UPDATE' THEN
-    INSERT INTO {q(SCHEMA)}.change_history (table_name, row_id, operation, changed_by, old_values, new_values)
-    VALUES (TG_TABLE_NAME, NEW.id, TG_OP, coalesce(current_setting('app.user', true), current_user), to_jsonb(OLD), to_jsonb(NEW));
+    INSERT INTO {q(SCHEMA)}.change_history     (table_name, row_id, operation, changed_by, old_values, new_values, import_batch_id)
+        VALUES (TG_TABLE_NAME, NEW.id, TG_OP, coalesce(current_setting('app.user', true), current_user), to_jsonb(OLD), to_jsonb(NEW), nullif(current_setting('app.import_batch', true), ''));
     RETURN NEW;
   END IF;
   RETURN NULL;
@@ -105,6 +105,8 @@ CHANGE_HISTORY = f"""CREATE TABLE IF NOT EXISTS {qt("change_history")} (
   old_values jsonb,
   new_values jsonb
 )"""
+# evolves a change_history created before Imports existed
+CHANGE_HISTORY_IMPORT_BATCH = f"ALTER TABLE {qt('change_history')} ADD COLUMN IF NOT EXISTS import_batch_id text"
 
 
 def _role(group: str) -> str:
@@ -124,7 +126,7 @@ def plan(tables: list[Table], existing: ExistingSchema) -> list[str]:
     stmts = [f"CREATE SCHEMA IF NOT EXISTS {q(SCHEMA)}"]
     groups = sorted({g for t in tables for g in (*t.access.read, *t.access.edit)})
     stmts += [_role(g) for g in groups]
-    stmts += [CHANGE_HISTORY, f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
+    stmts += [CHANGE_HISTORY, CHANGE_HISTORY_IMPORT_BATCH, f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
 
     for t in tables:
         if t.name in existing:

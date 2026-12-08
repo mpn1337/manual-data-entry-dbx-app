@@ -131,3 +131,14 @@ def test_editing_a_cell_clears_only_its_error_mark():
     r = {"_errors": {"year": "bad", "rate": "bad"}}
     assert clear_cell_error(r, "year")["_errors"] == {"rate": "bad"}
     assert clear_cell_error({}, "year") == {}
+
+
+def test_import_batch_marker_and_restore_statement():
+    from mde.edits import ChangeSet
+
+    vals = {"currency_code": "NOK", "year": 2026, "rate": 1, "comment": None}
+    cs = ChangeSet(restores=[("3", 3, vals)])
+    stmts = build_statements(FX, cs, "me@x.com", NOW, import_batch="b1")
+    assert stmts[1].params == ("b1",) and "app.import_batch" in stmts[1].sql
+    assert '"is_deleted" = false' in stmts[2].sql and stmts[2].params[-1] == 3
+    assert len(build_statements(FX, cs, "me@x.com", NOW)) == 2
