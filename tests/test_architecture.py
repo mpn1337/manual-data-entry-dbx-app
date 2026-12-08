@@ -9,6 +9,7 @@ SRC = Path(__file__).parent.parent / "src" / "mde"
 FORBIDDEN = {
     "config.py": {"dash", "flask", "psycopg", "databricks", "mde.ui", "mde.infra", "mde.repository"},
     "ddl.py": {"dash", "flask", "psycopg", "databricks", "mde.ui", "mde.infra", "mde.repository"},
+    "schema_diff.py": {"dash", "flask", "psycopg", "databricks", "mde.ui", "mde.infra", "mde.repository"},
     "edits.py": {"dash", "flask", "databricks", "mde.ui", "mde.infra", "mde.repository"},
     "importing.py": {"dash", "flask", "databricks", "mde.ui", "mde.infra", "mde.repository"},
     "grid.py": {"dash", "flask", "psycopg", "databricks", "mde.ui", "mde.infra", "mde.repository"},
