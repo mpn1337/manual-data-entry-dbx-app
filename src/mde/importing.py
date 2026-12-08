@@ -1,12 +1,13 @@
 """Pure import logic: parse an Excel file and classify its rows against the current rows as an Import Preview."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from io import BytesIO
 from typing import Any
 
 from openpyxl import load_workbook
 
-from mde.config import Table
+from mde.config import Column, Table
 from mde.edits import ChangeSet, Row, coerce
 
 
@@ -31,6 +32,17 @@ def _text(v: Any) -> Any:
     return v.strip() if isinstance(v, str) else v
 
 
+def _convert(col: Column, v: Any) -> Any:
+    """Convert a cell for comparison; unconvertible values stay raw so validation, not the import, rejects them."""
+    v = _text(v)
+    if col.type == "text" and v is not None and not isinstance(v, str):
+        return str(v)
+    if col.type == "date" and isinstance(v, datetime):
+        return v.date()
+    value, error = coerce(col, v)
+    return v if error else value
+
+
 def _is_null_token(v: Any) -> bool:
     return isinstance(v, str) and v.strip().lower() == "null"
 
@@ -44,10 +56,21 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
     out = ImportPreview()
     sheet = load_workbook(BytesIO(xlsx_bytes), read_only=True, data_only=True).worksheets[0]
     rows = sheet.iter_rows(values_only=True)
-    headers = [str(h).strip() if h is not None else "" for h in next(rows)]
+    first = next(rows, None)
+    if first is None:
+        raise ValueError("The file is empty")
+    headers = [str(h).strip() if h is not None else "" for h in first]
     cols = {c.name: c for c in table.columns}
     index = {h: i for i, h in enumerate(headers) if h in cols}
-    out.warnings += [f"Unknown column '{h}' ignored" for h in headers if h and h not in cols]
+    system = {"id", "is_deleted", "recorded_at", "recorded_by"}
+    out.warnings += [
+        f"Column '{h}' is {'managed by the system' if h in system else 'unknown'} and ignored"
+        for h in headers
+        if h and h not in cols
+    ]
+    missing = [k for k in table.business_key if k not in index]
+    if missing:
+        raise ValueError(f"Missing Business Key column(s): {', '.join(missing)}")
 
     def key_of(row: Row) -> tuple:
         return tuple(row[k] for k in table.business_key)
@@ -62,7 +85,7 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
             if _is_null_token(v):
                 given[name] = None
             elif not _is_blank(v):
-                given[name] = coerce(cols[name], _text(v))[0]
+                given[name] = _convert(cols[name], v)
         hit = existing.get(key_of(given))
         if hit is None:
             values = {c.name: given.get(c.name) for c in table.columns}

@@ -73,6 +73,28 @@ def test_omitted_optional_column_untouched_and_unknown_header_warned():
     assert p.unchanged and any("bogus" in w for w in p.warnings)
 
 
+def test_excel_datetime_in_date_column_is_unchanged():
+    from datetime import date, datetime
+
+    (t,) = parse_tables(
+        [
+            "name: d\naccess: {read: [r], edit: [e]}\n"
+            "columns:\n  - {name: k, type: text, nullable: false}\n  - {name: day, type: date}\n"
+            "business_key: [k]\n"
+        ]
+    )
+    cur = {"1": {"id": 1, "k": "a", "day": date(2026, 1, 1), "is_deleted": False}}
+    assert preview(t, xlsx(("k", "day"), ("a", datetime(2026, 1, 1))), cur, {}).unchanged
+
+
+def test_system_columns_are_warned_and_missing_key_column_is_rejected():
+    import pytest
+
+    assert any("'id'" in w for w in run(("id", *HEAD), (1, "EUR", 2026, 7.5, "old")).warnings)
+    with pytest.raises(ValueError, match="Business Key"):
+        run(("rate",), (1,))
+
+
 def test_keys_match_after_trim_and_exact_case():
     p = run(HEAD, (" EUR ", 2026, 7.5, "old"), ("eur", 2026, 1, "x"))
     assert len(p.unchanged) == 1 and [r["currency_code"] for r in p.new] == ["eur"]
