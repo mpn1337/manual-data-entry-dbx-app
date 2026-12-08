@@ -30,6 +30,49 @@ Only target the v2 app; never the old solution.
 
 ## Agent skills
 
+### Git push with mpn1337 account
+
+**Pushing changes requires the `mpn1337` GitHub account.** The default `mathias-nissen_twoday` account is an Enterprise Managed User and gets a 403 on git push. 
+
+Before pushing:
+
+```powershell
+# Clear the GH_TOKEN environment variable (if set)
+Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+
+# Switch gh to mpn1337
+gh auth switch --user mpn1337
+
+# Verify gh is using mpn1337
+gh auth status
+```
+
+**To push:** git may cache credentials incorrectly. Use this method to push reliably:
+
+```powershell
+# Get the token from gh and push directly with token auth
+$token = & { $env:GH_TOKEN = ""; gh auth token }
+$uri = "https://oauth2:$token@github.com/mpn1337/manual-data-entry-dbx-app.git"
+git remote set-url origin $uri
+git push
+
+# Restore the standard URL afterwards
+git remote set-url origin "https://github.com/mpn1337/manual-data-entry-dbx-app.git"
+```
+
+If the above fails, manually clear Windows Credential Manager cached entries for github.com before retrying:
+
+```powershell
+cmdkey /delete:git:https://github.com
+cmdkey /delete:"LegacyGeneric:target=git:https://github.com/mpn1337/manual-data-entry-dbx-app.git"
+```
+
+**Switch back after pushing** (optional, but clean):
+
+```powershell
+gh auth switch --user mathias-nissen_twoday
+```
+
 ### Issue tracker
 
 Issues live in GitHub Issues. See `docs/agents/issue-tracker.md`.
