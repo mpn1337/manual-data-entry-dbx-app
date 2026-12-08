@@ -11,7 +11,6 @@ from mde.config import load_tables
 from mde.ui.callbacks import register_callbacks
 from mde.ui.layout import workbench
 from mde.ui.session import identity, visible_tables
-from mde.ui.prototype_switcher import register_prototype_callbacks
 
 
 def create_app() -> dash.Dash:
@@ -35,7 +34,6 @@ def create_app() -> dash.Dash:
     app.index_string = app.index_string.replace("<html>", '<html lang="en">')
     app.layout = layout
     register_callbacks(app, tables)
-    register_prototype_callbacks(app)
     return app
 
 

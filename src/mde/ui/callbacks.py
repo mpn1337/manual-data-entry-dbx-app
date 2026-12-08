@@ -61,16 +61,9 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         rows = [_prepare(r) for r in rows]
         can_edit = role in table.access.edit
         
-        # Extract variant from URL search params for prototype
-        variant = "current"  # default to production
-        if search and search.startswith("?"):
-            from urllib.parse import parse_qs
-            params = parse_qs(search[1:])
-            variant = params.get("variant", ["current"])[0]
-        
         return (
             rows,
-            column_defs(table, lookups, can_edit, variant),
+            column_defs(table, lookups, can_edit),
             table.name,
             f"{len(rows)} row(s)",
             {r["_key"]: r for r in rows},
