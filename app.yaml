@@ -1,4 +1,4 @@
-command: ["python", "-m", "mde.app"]
+command: ["sh", "-c", "python -m mde.migrate && python -m mde.app"]
 env:
   - name: MDE_TABLES
     value: "tables"

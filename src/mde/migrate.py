@@ -4,6 +4,7 @@ Connection uses the standard libpq environment variables (PGHOST, PGPORT, PGDATA
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -53,7 +54,20 @@ def migrate(conn: psycopg.Connection, tables: list[Table]) -> list[str]:
         return seed(conn, tables)
 
 
+def use_app_credentials() -> None:
+    """On Databricks Apps with no password set, authenticate as the app service principal via OAuth."""
+    if os.environ.get("PGPASSWORD") or not os.environ.get("DATABRICKS_CLIENT_ID"):
+        return
+    from databricks.sdk import WorkspaceClient
+
+    header = WorkspaceClient().config.authenticate()["Authorization"]
+    os.environ["PGPASSWORD"] = header.removeprefix("Bearer ")
+    os.environ.setdefault("PGUSER", os.environ["DATABRICKS_CLIENT_ID"])
+    os.environ["PGSSLMODE"] = "require"
+
+
 def main(argv: list[str] | None = None) -> int:
+    use_app_credentials()
     parser = argparse.ArgumentParser(prog="migrate", description=__doc__)
     parser.add_argument("--tables", type=Path, default=Path("tables"), help="directory with table YAML files")
     parser.add_argument("--dry-run", action="store_true", help="print the planned SQL and exit")
