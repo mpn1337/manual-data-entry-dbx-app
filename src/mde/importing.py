@@ -1,7 +1,7 @@
 """Pure import logic: parse an Excel file and classify its rows against the current rows as an Import Preview."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
 
@@ -66,7 +66,11 @@ def _convert(col: Column, v: Any) -> Any:
     if col.type == "date" and isinstance(v, datetime):
         return v.date()
     value, error = coerce(col, v)
-    return v if error else value
+    if error:
+        return v
+    if isinstance(value, datetime) and value.tzinfo is None:  # timestamps are stored as timestamptz
+        return value.replace(tzinfo=UTC)
+    return value
 
 
 def _is_null_token(v: Any) -> bool:

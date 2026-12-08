@@ -274,7 +274,7 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             raise PreventUpdate
 
         def fail(msg):
-            return None, None, True, "Apply changes", "", html.Div(msg, className="notice err"), no_update
+            return None, None, True, "Apply changes", "", html.Div(msg, className="notice err"), None
 
         ctx = table_context(tables, name)
         if ctx is None or ctx[3] not in ctx[2].access.edit:
@@ -300,17 +300,17 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         Output("import-done", "data"),
         Output("reload", "data", allow_duplicate=True),
         Output("status", "children", allow_duplicate=True),
+        Output("import-apply", "disabled", allow_duplicate=True),
         Input("import-apply", "n_clicks"),
         State("import-file", "data"),
         State("table", "value"),
         State("reload", "data"),
         State("edits", "data"),
-        running=[(Output("import-apply", "disabled"), True, False)],
         prevent_initial_call=True,
     )
     def apply_import_callback(_n, file, name, reload, edits):
         def fail(msg):
-            return html.Div(msg, className="notice err"), no_update, no_update, no_update
+            return html.Div(msg, className="notice err"), no_update, no_update, no_update, True
 
         ctx = table_context(tables, name)
         if ctx is None or file is None:
@@ -330,7 +330,7 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             return fail("Nothing was imported. " + " ".join(errors))
         n = import_preview.change_count(p)
         notice = html.Div(f"Imported {n} change(s) from Excel.", className="notice ok")
-        return None, (reload or 0) + 1, (reload or 0) + 1, notice
+        return None, (reload or 0) + 1, (reload or 0) + 1, notice, True
 
     @app.callback(
         Output("history-panel", "children"),

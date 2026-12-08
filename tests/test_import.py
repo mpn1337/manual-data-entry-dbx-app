@@ -185,3 +185,17 @@ def test_fingerprint_changes_when_a_touched_row_changes():
     assert before["new"] == 1 and before["changed"] == ["1"]
     other = preview(FX, xlsx(HEAD, ("EUR", 2026, 8, "old")), {"1": {**CURRENT["1"], "recorded_at": "later"}}, {})
     assert fingerprint(other)["versions"] != before["versions"]
+
+
+def test_naive_excel_timestamp_matches_timezone_aware_current_value():
+    from datetime import UTC, datetime
+
+    (ev,) = parse_tables(
+        [
+            "name: ev\naccess: {read: [r], edit: [e]}\ncolumns:\n  - {name: code, type: text, nullable: false}\n"
+            "  - {name: at, type: timestamp}\nbusiness_key: [code]\n"
+        ]
+    )
+    cur = {"1": {"id": 1, "code": "A", "at": datetime(2026, 1, 2, 3, 4, tzinfo=UTC), "is_deleted": False}}
+    p = preview(ev, xlsx(("code", "at"), ("A", datetime(2026, 1, 2, 3, 4))), cur, {})
+    assert len(p.unchanged) == 1 and not p.changed

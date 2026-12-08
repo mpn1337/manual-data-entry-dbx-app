@@ -155,7 +155,6 @@ def dialog() -> html.Dialog:
                         ),
                         accept=".xlsx",
                         multiple=False,
-                        max_size=5 * 1024 * 1024,
                         className="upload",
                     ),
                     html.Div(id="import-result", role="status", children=None),
