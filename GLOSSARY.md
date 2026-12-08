@@ -40,5 +40,15 @@ Deleting a row by marking it as deleted instead of removing it. The row stays in
 **Lookup**
 A column whose allowed values come from another Managed Table.
 
+**Schema Change**
+Any change to the structure of Managed Tables made by editing the configuration: adding, renaming or dropping a table or column, or changing a column's type. The configuration is the source of truth, so a Schema Change takes effect on the next deployment. Every Schema Change is either an **Additive Change** or a **Destructive Change**.
+
+**Additive Change**
+A Schema Change that affects only structure and leaves stored data untouched: adding a table or column, or widening a column's type without loss.
+
+**Destructive Change**
+A Schema Change that affects data already stored: dropping a table or column, or changing a column's type in a way that can lose or reject existing values.
+_Avoid_: breaking change
+
 **Access Group**
 A Databricks workspace group that the configuration grants either **read** or **edit** access to a Managed Table. A Data Entry User can access a Managed Table only if they belong to one of its Access Groups.
