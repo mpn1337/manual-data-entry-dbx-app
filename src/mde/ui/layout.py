@@ -73,8 +73,7 @@ def action_bar() -> html.Div:
                 style={"display": "contents"},
                 children=[
                     html.Button("+ Add row", id="add", className="btn btn-primary"),
-                    import_preview.import_button(),
-                    *import_preview.download_buttons(),
+                    import_preview.excel_menu(),
                     html.Div(className="grow"),
                     dcc.Checklist(
                         id="showdel",

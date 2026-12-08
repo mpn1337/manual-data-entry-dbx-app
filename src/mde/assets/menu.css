@@ -1,0 +1,22 @@
+/* Popup menu (see menu.js). Hidden until promoted to a popover so it never flashes inline. */
+.menu-wrap { display: inline-flex; }
+.menu-trigger { display: inline-flex; align-items: center; gap: 6px; }
+.menu-trigger[aria-expanded="true"] { background: #e6ecf3; }
+[data-menu]:not([popover]) { display: none; }
+.menu {
+  margin: 4px 0; padding: 4px; min-inline-size: 190px; inset: auto;
+  border: 1px solid #c5ccd4; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / .15);
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+}
+.menu:popover-open { display: flex; flex-direction: column; }
+.menu-item {
+  display: flex; align-items: center; gap: 8px; text-align: start; font: inherit; color: var(--ink);
+  padding: 6px 12px; min-block-size: var(--target-size); border: 0; border-radius: 5px; background: transparent; cursor: pointer;
+}
+.menu-item:hover:not(:disabled), .menu-item:focus-visible { background: #eef3f9; }
+.menu-item::before { content: ""; inline-size: 16px; block-size: 16px; flex: none; background: currentColor; mask: var(--ico) center / contain no-repeat; }
+.item-import { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 11V2M4.5 5.5 8 2l3.5 3.5M2 10v4h12v-4'/%3E%3C/svg%3E"); }
+.item-export { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v9M4.5 7.5 8 11l3.5-3.5M2 10v4h12v-4'/%3E%3C/svg%3E"); }
+.item-template { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3'/%3E%3C/svg%3E"); }
+
