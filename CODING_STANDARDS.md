@@ -90,6 +90,11 @@ This applies to: `ui/layout.py`, `ui/callbacks.py` output that changes markup, `
 5. Update `GLOSSARY.md` for new domain terms; add an ADR for load-bearing decisions.
 6. Run ruff + pytest, then deploy per `CLAUDE.md` (v2 resources only).
 
+## Review
+
+- Behaviour changes update the docs that describe it (`CODING_STANDARDS.md`, ADRs, `GLOSSARY.md`) in the same diff.
+- Private (underscore) names stay in their module; ruff `PLC2701` enforces it, so expose a public name instead.
+
 ## Anti-patterns
 
 - Business logic in callbacks or `app.py`; SQL outside the repository/builders.
