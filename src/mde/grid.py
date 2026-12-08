@@ -82,6 +82,8 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
         if c.lookup:
             d["cellEditor"] = "agSelectCellEditor"
             d["cellEditorParams"] = {"values": lookups.get(c.lookup, [])}
+        if not defs:  # selection checkbox lives on the first column; it reveals the Delete/History actions
+            d.update(checkboxSelection=True, headerCheckboxSelection=True)
         defs.append(d)
     for s in SYSTEM_COLUMNS:
         d = {

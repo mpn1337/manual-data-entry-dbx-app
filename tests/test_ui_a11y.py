@@ -38,6 +38,11 @@ def test_status_messages_are_announced_to_screen_readers(rendered):
     assert _by_id(rendered, "count").role == "status"
 
 
+def test_history_drawer_is_a_labelled_dialog(rendered):
+    drawer = _by_id(rendered, "history-dialog")
+    assert drawer.to_plotly_json()["props"]["aria-labelledby"] == "history-title"
+
+
 def test_page_declares_language():
     assert '<html lang="en">' in app.index_string
 
