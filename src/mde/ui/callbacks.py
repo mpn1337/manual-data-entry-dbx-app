@@ -27,13 +27,27 @@ def _is_dirty(table, orig, row) -> bool:
 
 
 def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
-    app.clientside_callback(ClientsideFunction("mde", "guardUnload"), Output("beforeunload", "children"),
-                            Input("count", "data-count"), prevent_initial_call=True)
+    app.clientside_callback(
+        ClientsideFunction("mde", "guardUnload"),
+        Output("beforeunload", "children"),
+        Input("count", "data-count"),
+        prevent_initial_call=True,
+    )
 
-    @app.callback(Output("grid", "rowData"), Output("grid", "columnDefs"), Output("title", "children"),
-                  Output("msg", "children"), Output("orig", "data"), Output("edits", "data", allow_duplicate=True),
-                  Input("table", "value"), Input("showdel", "value"), Input("discard", "n_clicks"),
-                  Input("reload", "data"), prevent_initial_call="initial_duplicate", allow_duplicate=True)
+    @app.callback(
+        Output("grid", "rowData"),
+        Output("grid", "columnDefs"),
+        Output("title", "children"),
+        Output("msg", "children"),
+        Output("orig", "data"),
+        Output("edits", "data", allow_duplicate=True),
+        Input("table", "value"),
+        Input("showdel", "value"),
+        Input("discard", "n_clicks"),
+        Input("reload", "data"),
+        prevent_initial_call="initial_duplicate",
+        allow_duplicate=True,
+    )
     def load(name, showdel, _discard, _reload):
         ctx = table_context(tables, name)
         if ctx is None:
@@ -45,13 +59,27 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             return [], [], table.name, f"Could not load {table.name}: {_db_message(e)}", {}, {}
         rows = [_prepare(r) for r in rows]
         can_edit = role in table.access.edit
-        return (rows, column_defs(table, lookups, can_edit), table.name, f"{len(rows)} row(s)",
-                {r["_key"]: r for r in rows}, {})
+        return (
+            rows,
+            column_defs(table, lookups, can_edit),
+            table.name,
+            f"{len(rows)} row(s)",
+            {r["_key"]: r for r in rows},
+            {},
+        )
 
-    @app.callback(Output("edits", "data"), Output("grid", "rowTransaction"),
-                  Input("grid", "cellValueChanged"), Input("add", "n_clicks"), Input("delete", "n_clicks"),
-                  State("edits", "data"), State("orig", "data"), State("table", "value"),
-                  State("grid", "selectedRows"), prevent_initial_call=True)
+    @app.callback(
+        Output("edits", "data"),
+        Output("grid", "rowTransaction"),
+        Input("grid", "cellValueChanged"),
+        Input("add", "n_clicks"),
+        Input("delete", "n_clicks"),
+        State("edits", "data"),
+        State("orig", "data"),
+        State("table", "value"),
+        State("grid", "selectedRows"),
+        prevent_initial_call=True,
+    )
     def track(changed, _add, _delete, edits, orig, name, selected):
         table = tables.get(name)
         trigger = callback_context.triggered_id
@@ -74,8 +102,13 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             events = changed if isinstance(changed, list) else [changed]
             update = [mark(clear_cell_error(e["data"], e.get("colId"))) for e in events if e and e.get("data")]
         elif trigger == "add":
-            row = {"_key": "new-" + uuid.uuid4().hex, "_new": True, "id": None, "is_deleted": False,
-                   **{c.name: None for c in table.columns}}
+            row = {
+                "_key": "new-" + uuid.uuid4().hex,
+                "_new": True,
+                "id": None,
+                "is_deleted": False,
+                **{c.name: None for c in table.columns},
+            }
             edits[row["_key"]] = row
             add = [{**row, "_dirty": True}]
         elif trigger == "delete":
@@ -88,25 +121,44 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         tx = {k: v for k, v in (("update", update), ("add", add), ("remove", remove)) if v}
         return edits, (tx if tx else no_update)
 
-    @app.callback(Output("delete", "disabled"), Output("history", "disabled"), Output("browse-actions", "style"),
-                  Output("selection-actions", "style"), Output("action-bar", "className"),
-                  Output("selected-count", "children"), Input("grid", "selectedRows"))
+    @app.callback(
+        Output("delete", "disabled"),
+        Output("history", "disabled"),
+        Output("browse-actions", "style"),
+        Output("selection-actions", "style"),
+        Output("action-bar", "className"),
+        Output("selected-count", "children"),
+        Input("grid", "selectedRows"),
+    )
     def update_selection(selected):
         n = len(selected or [])
         s = selection_state(n)
         selecting = action_bar_mode(n) == "selection"
-        return (s["delete_disabled"], s["history_disabled"],
-                {"display": "none"} if selecting else {"display": "contents"},
-                {"display": "contents"} if selecting else {"display": "none"},
-                "action-bar selection" if selecting else "action-bar", f"{n} selected")
+        return (
+            s["delete_disabled"],
+            s["history_disabled"],
+            {"display": "none"} if selecting else {"display": "contents"},
+            {"display": "contents"} if selecting else {"display": "none"},
+            "action-bar selection" if selecting else "action-bar",
+            f"{n} selected",
+        )
 
     @app.callback(Output("grid", "deselectAll"), Input("clear", "n_clicks"), prevent_initial_call=True)
     def clear_selection(_n):
         return True
 
-    @app.callback(Output("count", "children"), Output("count", "data-count"), Output("save", "disabled"),
-                  Output("discard", "disabled"), Output("table", "options"), Output("count", "className"),
-                  Input("edits", "data"), State("orig", "data"), State("table", "value"), State("visible", "data"))
+    @app.callback(
+        Output("count", "children"),
+        Output("count", "data-count"),
+        Output("save", "disabled"),
+        Output("discard", "disabled"),
+        Output("table", "options"),
+        Output("count", "className"),
+        Input("edits", "data"),
+        State("orig", "data"),
+        State("table", "value"),
+        State("visible", "data"),
+    )
     def summarize(edits, orig, name, visible):
         table = tables.get(name)
         n = 0
@@ -118,13 +170,22 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         s = save_state(n)
         return text, n, s["save_disabled"], s["discard_disabled"], options, class_name
 
-    @app.callback(Output("status", "children"), Output("reload", "data"),
-                  Output("grid", "rowTransaction", allow_duplicate=True),
-                  Input("save", "n_clicks"), State("edits", "data"), State("orig", "data"), State("table", "value"),
-                  State("reload", "data"),
-                  running=[(Output("save", "disabled"), True, False), (Output("discard", "disabled"), True, False),
-                           (Output("save", "children"), "Saving…", "Save")],
-                  prevent_initial_call=True)
+    @app.callback(
+        Output("status", "children"),
+        Output("reload", "data"),
+        Output("grid", "rowTransaction", allow_duplicate=True),
+        Input("save", "n_clicks"),
+        State("edits", "data"),
+        State("orig", "data"),
+        State("table", "value"),
+        State("reload", "data"),
+        running=[
+            (Output("save", "disabled"), True, False),
+            (Output("discard", "disabled"), True, False),
+            (Output("save", "children"), "Saving…", "Save"),
+        ],
+        prevent_initial_call=True,
+    )
     def save(_n, edits, orig, name, reload):
         ctx = table_context(tables, name)
         if ctx is None:
@@ -133,8 +194,11 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         try:
             errors = save_changes(table, tables, role, token, email, orig or {}, edits or {})
         except psycopg.Error as e:
-            return (html.Div(f"Nothing was saved. Your edits are kept. {_db_message(e)}", className="notice err"),
-                    no_update, no_update)
+            return (
+                html.Div(f"Nothing was saved. Your edits are kept. {_db_message(e)}", className="notice err"),
+                no_update,
+                no_update,
+            )
         if errors:
             cols, rest = by_column(table, errors)
             marked = [{**row, "_errors": cols.get(key, {})} for key, row in (edits or {}).items()]
@@ -154,9 +218,14 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         n = len(cs.inserts) + len(cs.updates) + len(cs.deletes)
         return html.Div(f"Saved {n} change(s).", className="notice ok"), (reload or 0) + 1, no_update
 
-    @app.callback(Output("history-panel", "children"),
-                  Input("history", "n_clicks"), Input("table", "value"), Input("reload", "data"),
-                  State("grid", "selectedRows"), prevent_initial_call=True)
+    @app.callback(
+        Output("history-panel", "children"),
+        Input("history", "n_clicks"),
+        Input("table", "value"),
+        Input("reload", "data"),
+        State("grid", "selectedRows"),
+        prevent_initial_call=True,
+    )
     def show_history(_n, name, _reload, selected):
         if callback_context.triggered_id != "history":
             return None
@@ -174,8 +243,14 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         if not lines:
             return html.Div("No Change History for this row.", className="muted")
         cols = ("changed_at", "changed_by", "operation", "column", "old", "new")
-        return html.Div([
-            html.H4("Change History"),
-            html.Table([html.Thead(html.Tr([html.Th(c, scope="col") for c in cols])),
-                        html.Tbody([html.Tr([html.Td(line[c]) for c in cols]) for line in lines])]),
-        ])
+        return html.Div(
+            [
+                html.H4("Change History"),
+                html.Table(
+                    [
+                        html.Thead(html.Tr([html.Th(c, scope="col") for c in cols])),
+                        html.Tbody([html.Tr([html.Td(line[c]) for c in cols]) for line in lines]),
+                    ]
+                ),
+            ]
+        )

@@ -27,7 +27,7 @@ def test_migrate_twice_is_idempotent_and_seeds_only_once(conn):
     tables = load_tables(TABLES)
     migrate(conn, tables)
     assert migrate(conn, tables) == []
-    assert conn.execute('SELECT count(*) FROM data_entry.currency').fetchone()[0] >= 1
+    assert conn.execute("SELECT count(*) FROM data_entry.currency").fetchone()[0] >= 1
 
 
 def test_history_records_changes(conn):
@@ -41,8 +41,11 @@ def test_destructive_diff_is_refused(conn):
     tables = load_tables(TABLES)
     migrate(conn, tables)
     changed = parse_tables(
-        ["name: currency\naccess: {edit: [users]}\ncolumns:\n  - {name: currency_code, type: text, nullable: false}\n"
-         "business_key: [currency_code]\n"]
+        [
+            "name: currency\naccess: {edit: [users]}\n"
+            "columns:\n  - {name: currency_code, type: text, nullable: false}\n"
+            "business_key: [currency_code]\n"
+        ]
     )
     with pytest.raises(DestructiveChangeError):
         migrate(conn, changed)

@@ -74,7 +74,7 @@ def test_group_roles_and_grants():
 
 def test_up_to_date_table_needs_no_schema_change():
     out = sql(CURRENCY, existing=existing_currency())
-    assert "CREATE TABLE \"data_entry\".\"currency\"" not in out
+    assert 'CREATE TABLE "data_entry"."currency"' not in out
     assert 'ALTER TABLE "data_entry"."currency"' not in out
 
 

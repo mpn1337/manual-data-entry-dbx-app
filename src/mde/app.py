@@ -15,8 +15,12 @@ from mde.ui.session import identity, visible_tables
 
 def create_app() -> dash.Dash:
     tables = {t.name: t for t in load_tables(Path(os.environ.get("MDE_TABLES", "tables")))}
-    app = dash.Dash(__name__, title="Manual data entry v2", suppress_callback_exceptions=True,
-                    assets_folder=str(Path(__file__).parent / "assets"))
+    app = dash.Dash(
+        __name__,
+        title="Manual data entry v2",
+        suppress_callback_exceptions=True,
+        assets_folder=str(Path(__file__).parent / "assets"),
+    )
 
     def layout():
         if not has_request_context():  # Dash builds the layout once at startup to validate it

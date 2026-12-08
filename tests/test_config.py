@@ -74,6 +74,7 @@ business_key: [code]
     with pytest.raises(ConfigError, match="single-column business key"):
         parse(CURRENCY, FX, pointer)
 
+
 def test_min_greater_than_max_fails():
     with pytest.raises(ConfigError, match="min"):
         parse(CURRENCY, FX.replace("min: 2000, max: 2100", "min: 5, max: 1"))
@@ -90,8 +91,12 @@ def test_duplicate_table_names_fail():
 
 
 def _doc(name="t", group="g"):
-    return {"name": name, "access": {"read": [], "edit": [group]},
-            "columns": [{"name": "k", "type": "text", "nullable": False}], "business_key": ["k"]}
+    return {
+        "name": name,
+        "access": {"read": [], "edit": [group]},
+        "columns": [{"name": "k", "type": "text", "nullable": False}],
+        "business_key": ["k"],
+    }
 
 
 @pytest.mark.parametrize("group", ["a$$; DROP", "a'b", 'a"b', "a$b"])
@@ -107,13 +112,24 @@ def test_identifier_with_trailing_newline_is_rejected():
 
 def test_generated_constraint_names_over_63_chars_are_rejected():
     long_tbl = "t" * 30
-    docs = [_doc(name="tgt"), f"name: {long_tbl}\naccess: {{read: [], edit: [g]}}\ncolumns:\n  - {{name: k, type: text, nullable: false}}\n  - {{name: {'c' * 40}, type: text, lookup: tgt}}\nbusiness_key: [k]\n"]
+    long_col = "c" * 40
+    doc1 = f"name: {long_tbl}\naccess: {{read: [], edit: [g]}}\n"
+    doc2 = "columns:\n  - {name: k, type: text, nullable: false}\n"
+    doc3 = f"  - {{name: {long_col}, type: text, lookup: tgt}}\nbusiness_key: [k]\n"
+    docs = [
+        _doc(name="tgt"),
+        doc1 + doc2 + doc3,
+    ]
     with pytest.raises(ConfigError, match="63"):
         parse_tables(docs)
 
 
 def test_table_description_is_optional():
-    base = {"access": {"edit": ["e"]}, "columns": [{"name": "k", "type": "text", "nullable": False}], "business_key": ["k"]}
+    base = {
+        "access": {"edit": ["e"]},
+        "columns": [{"name": "k", "type": "text", "nullable": False}],
+        "business_key": ["k"],
+    }
     (with_desc,) = parse_tables([{**base, "name": "a", "description": "ISO currencies"}])
     (without,) = parse_tables([{**base, "name": "b"}])
     assert with_desc.description == "ISO currencies"

@@ -33,6 +33,14 @@ def history_lines(entries: list[dict]) -> list[dict]:
                 continue
             if op == "Insert" and (value is None or col == "is_deleted"):
                 continue
-            lines.append({"changed_at": when, "changed_by": e["changed_by"], "operation": op,
-                          "column": col, "old": _show(old.get(col)), "new": _show(value)})
+            lines.append(
+                {
+                    "changed_at": when,
+                    "changed_by": e["changed_by"],
+                    "operation": op,
+                    "column": col,
+                    "old": _show(old.get(col)),
+                    "new": _show(value),
+                }
+            )
     return lines

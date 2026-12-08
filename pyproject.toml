@@ -54,7 +54,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/\*\*/\*.py" = ["D"]
+"tests/*.py" = ["D", "PT018", "PT006"]
+"tests/*/*.py" = ["D", "PT018", "PT006"]
 "src/mde/ddl.py" = ["E501"]
 
 [tool.ruff.lint.isort]
