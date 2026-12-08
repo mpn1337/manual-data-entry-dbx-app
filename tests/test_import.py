@@ -88,16 +88,14 @@ def test_excel_datetime_in_date_column_is_unchanged():
 
 
 def test_system_columns_are_warned_and_missing_key_column_is_rejected():
-    import pytest
-
     assert any("'id'" in w for w in run(("id", *HEAD), (1, "EUR", 2026, 7.5, "old")).warnings)
-    with pytest.raises(ValueError, match="Business Key"):
-        run(("rate",), (1,))
+    p = run(("rate",), (1,))
+    assert p.blocked and "Business Key" in p.invalid[0].reason
 
 
 def test_blank_business_key_does_not_crash_and_numeric_text_key_matches():
     p = run(HEAD, (None, 2026, 1, "x"), ("NULL", 2026, 1, "x"))
-    assert not p.new and sum("Business Key is blank" in w for w in p.warnings) == 2
+    assert not p.new and sum("Business Key is blank" in i.reason for i in p.invalid) == 2
     (t,) = parse_tables(
         [
             "name: n\naccess: {read: [r], edit: [e]}\n"
@@ -112,3 +110,40 @@ def test_blank_business_key_does_not_crash_and_numeric_text_key_matches():
 def test_keys_match_after_trim_and_exact_case():
     p = run(HEAD, (" EUR ", 2026, 7.5, "old"), ("eur", 2026, 1, "x"))
     assert len(p.unchanged) == 1 and [r["currency_code"] for r in p.new] == ["eur"]
+
+
+def test_invalid_rows_block_whole_import_with_row_and_reason():
+    p = run(HEAD, ("SEK", 2026, 10.5, "x"), ("NOK", "abc", 1, None), ("DKK", 2026, None, None))
+    assert p.blocked
+    assert [i.row for i in p.invalid] == [3, 4]
+    assert "year" in p.invalid[0].reason and "rate" in p.invalid[1].reason
+    assert not p.changes and not p.new
+
+
+def test_duplicate_and_blank_business_keys_are_invalid():
+    p = run(HEAD, ("SEK", 2026, 1, None), ("SEK", 2026, 2, None), (None, 2026, 1, None), ("NOK", "NULL", 1, None))
+    assert [i.row for i in p.invalid] == [3, 4, 5]
+    assert "Duplicate" in p.invalid[0].reason
+
+
+def test_missing_key_column_and_bad_files_block():
+    assert run(("currency_code", "rate"), ("EUR", 1)).blocked
+    assert preview(FX, b"not a workbook", CURRENT, {}).blocked
+    assert not preview(FX, xlsx(HEAD), CURRENT, {}).blocked
+
+
+def test_unknown_header_warns_but_does_not_block():
+    p = run((*HEAD, "extra"), ("SEK", 2026, 1, None, "z"))
+    assert not p.blocked and p.warnings
+
+
+def test_row_cap(monkeypatch):
+    from mde import importing
+
+    monkeypatch.setattr(importing, "MAX_ROWS", 1)
+    assert run(HEAD, ("A", 1, 1, None), ("B", 1, 1, None)).blocked
+
+
+def test_blank_cell_on_matched_row_keeps_current_value():
+    p = run(HEAD, ("EUR", 2026, 7.6, None))
+    assert not p.blocked and p.changed[0].values["comment"] == "old"

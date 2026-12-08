@@ -8,7 +8,7 @@ from typing import Any
 from openpyxl import load_workbook
 
 from mde.config import Column, Table
-from mde.edits import ChangeSet, Row, coerce
+from mde.edits import ChangeSet, Row, coerce, validate
 
 
 @dataclass
@@ -19,6 +19,16 @@ class ChangedRow:
     changes: dict[str, tuple[Any, Any]]  # column -> (old, new)
 
 
+MAX_BYTES = 5 * 1024 * 1024
+MAX_ROWS = 10_000
+
+
+@dataclass
+class InvalidRow:
+    row: int  # spreadsheet row number (0 for file-level problems)
+    reason: str
+
+
 @dataclass
 class ImportPreview:
     new: list[Row] = field(default_factory=list)
@@ -26,6 +36,12 @@ class ImportPreview:
     unchanged: list[Row] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     changes: ChangeSet = field(default_factory=ChangeSet)
+    invalid: list[InvalidRow] = field(default_factory=list)
+
+    @property
+    def blocked(self) -> bool:
+        """Any Invalid row blocks the whole Import; a blocked preview has an empty ChangeSet."""
+        return bool(self.invalid)
 
 
 def _text(v: Any) -> Any:
@@ -52,13 +68,21 @@ def _is_blank(v: Any) -> bool:
 
 
 def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], lookups: dict[str, set]) -> ImportPreview:
-    """Classify the rows of the first sheet as New, Changed or Unchanged by Business Key."""
+    """Classify the rows of the first sheet as New, Changed, Unchanged or Invalid by Business Key."""
     out = ImportPreview()
-    sheet = load_workbook(BytesIO(xlsx_bytes), read_only=True, data_only=True).worksheets[0]
+    if len(xlsx_bytes) > MAX_BYTES:
+        out.invalid.append(InvalidRow(0, f"The file is larger than {MAX_BYTES // (1024 * 1024)} MB"))
+        return out
+    try:
+        sheet = load_workbook(BytesIO(xlsx_bytes), read_only=True, data_only=True).worksheets[0]
+    except Exception:
+        out.invalid.append(InvalidRow(0, "The file is not a valid .xlsx workbook"))
+        return out
     rows = sheet.iter_rows(values_only=True)
     first = next(rows, None)
     if first is None:
-        raise ValueError("The file is empty")
+        out.invalid.append(InvalidRow(0, "The file is empty"))
+        return out
     headers = [str(h).strip() if h is not None else "" for h in first]
     cols = {c.name: c for c in table.columns}
     index = {h: i for i, h in enumerate(headers) if h in cols}
@@ -70,15 +94,24 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
     ]
     missing = [k for k in table.business_key if k not in index]
     if missing:
-        raise ValueError(f"Missing Business Key column(s): {', '.join(missing)}")
+        out.invalid.append(InvalidRow(0, f"Missing Business Key column(s): {', '.join(missing)}"))
+        return out
 
     def key_of(row: Row) -> tuple:
         return tuple(row[k] for k in table.business_key)
 
     existing = {key_of(r): (k, r) for k, r in current_rows.items()}
+    seen: dict[tuple, int] = {}
+    checks = ChangeSet()  # every row's final values, validated with the manual-edit rules
+    parsed: list[tuple[Row, Row | None, str | None]] = []  # (given, current row, its key)
+    data_rows = 0
     for line, raw in enumerate(rows, start=2):
         if all(_is_blank(v) for v in raw):
             continue
+        data_rows += 1
+        if data_rows > MAX_ROWS:
+            out.invalid.append(InvalidRow(0, f"The file has more than {MAX_ROWS} rows"))
+            return out
         given: Row = {}
         for name, i in index.items():
             v = raw[i] if i < len(raw) else None
@@ -87,15 +120,31 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
             elif not _is_blank(v):
                 given[name] = _convert(cols[name], v)
         if any(given.get(k) is None for k in table.business_key):
-            out.warnings.append(f"Row {line}: Business Key is blank, row skipped")
+            out.invalid.append(InvalidRow(line, "Business Key is blank or NULL"))
             continue
-        hit = existing.get(key_of(given))
-        if hit is None:
+        bk = key_of(given)
+        if bk in seen:
+            out.invalid.append(InvalidRow(line, f"Duplicate Business Key (also on row {seen[bk]})"))
+            continue
+        seen[bk] = line
+        hit = existing.get(bk)
+        cur = hit[1] if hit else {}
+        # a blank cell keeps the current value on a matched row and is NULL on a new row
+        values = {c.name: given[c.name] if c.name in given else cur.get(c.name) for c in table.columns}
+        checks.updates.append((str(line), 0, values))
+        parsed.append((given, hit[1] if hit else None, hit[0] if hit else None))
+    for line, msgs in validate(table, checks, {}, lookups).items():
+        out.invalid += [InvalidRow(int(line), m) for m in msgs]
+    out.invalid.sort(key=lambda i: i.row)
+    if out.blocked:
+        return out
+
+    for given, cur, key in parsed:
+        if cur is None:
             values = {c.name: given.get(c.name) for c in table.columns}
             out.new.append(values)
             out.changes.inserts.append((f"import-{len(out.new)}", values))
             continue
-        key, cur = hit
         diffs = {n: (cur.get(n), v) for n, v in given.items() if cur.get(n) != v}
         if not diffs:
             out.unchanged.append(cur)
