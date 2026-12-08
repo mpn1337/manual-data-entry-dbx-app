@@ -29,7 +29,10 @@ jobs:
           set +e
           uv run python -m mde.ci_plan --base "$RUNNER_TEMP/base/tables" --head tables \
             --labels "$LABELS" --output "$RUNNER_TEMP/plan.md"
-          echo "status=$?" >> "$GITHUB_OUTPUT"
+          status=$?
+          cat "$RUNNER_TEMP/plan.md"
+          cat "$RUNNER_TEMP/plan.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: Post or update plan comment
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
