@@ -5,13 +5,13 @@ from dash import dcc, html
 
 from mde.config import Table
 from mde.state import table_lock_reason
+from mde.ui import history_drawer
 
 GRID_OPTIONS = {
     "getRowId": "params.data._key",
     "undoRedoCellEditing": True,
     "undoRedoCellEditingLimit": 50,
-    "rowSelection": "multiple",
-    "suppressRowClickSelection": True,
+    "rowSelection": {"mode": "multiRow", "checkboxes": True, "headerCheckbox": True, "enableClickSelection": False},
     "rowClassRules": {"row-new": "!!params.data._new", "row-deleted": "!!params.data.is_deleted"},
     "overlayNoRowsTemplate": "<div class='empty'><b>No rows yet</b>Use “+ Add row” to create the first one.</div>",
     "tooltipShowDelay": 300,
@@ -132,7 +132,7 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
                     grid(),
                     html.Div(id="msg", className="muted", role="status", style={"marginTop": "6px"}),
                     html.Div(id="status", role="status"),
-                    html.Div(id="history-panel"),
+                    history_drawer.drawer(),
                 ],
             ),
         ],

@@ -10,6 +10,7 @@ from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import column_defs
 from mde.repository import fetch_history, fetch_rows, save_changes
 from mde.state import action_bar_mode, changed_columns, save_state, selection_state, unsaved_summary
+from mde.ui import history_drawer
 from mde.ui.layout import table_options
 from mde.ui.session import table_context
 
@@ -31,6 +32,18 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         ClientsideFunction("mde", "guardUnload"),
         Output("beforeunload", "children"),
         Input("count", "data-count"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction("mde", "openHistory"),
+        Output("history-dialog", "title"),
+        Input("history-panel", "children"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction("mde", "closeHistory"),
+        Output("history-close", "title"),
+        Input("history-close", "n_clicks"),
         prevent_initial_call=True,
     )
 
@@ -223,14 +236,11 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
     @app.callback(
         Output("history-panel", "children"),
         Input("history", "n_clicks"),
-        Input("table", "value"),
-        Input("reload", "data"),
+        State("table", "value"),
         State("grid", "selectedRows"),
         prevent_initial_call=True,
     )
-    def show_history(_n, name, _reload, selected):
-        if callback_context.triggered_id != "history":
-            return None
+    def show_history(_n, name, selected):
         ctx = table_context(tables, name)
         if ctx is None:
             return html.Div("No access.", className="notice err")
@@ -244,15 +254,4 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             return html.Div(f"Could not load Change History: {_db_message(e)}", className="notice err")
         if not lines:
             return html.Div("No Change History for this row.", className="muted")
-        cols = ("changed_at", "changed_by", "operation", "column", "old", "new")
-        return html.Div(
-            [
-                html.H4("Change History"),
-                html.Table(
-                    [
-                        html.Thead(html.Tr([html.Th(c, scope="col") for c in cols])),
-                        html.Tbody([html.Tr([html.Td(line[c]) for c in cols]) for line in lines]),
-                    ]
-                ),
-            ]
-        )
+        return history_drawer.timeline(lines)
