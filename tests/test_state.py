@@ -1,5 +1,5 @@
 from mde.config import parse_tables
-from mde.state import action_bar_mode, changed_columns, table_lock_reason, save_state, selection_state, unsaved_summary
+from mde.state import action_bar_mode, changed_columns, save_state, selection_state, table_lock_reason, unsaved_summary
 
 (TABLE,) = parse_tables(
     [

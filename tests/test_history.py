@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from mde.history import HISTORY_SQL, history_lines
 
-AT = datetime(2026, 1, 2, 3, 4, tzinfo=timezone.utc)
+AT = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 
 
 def entry(op, old, new, by="alice@x.com"):

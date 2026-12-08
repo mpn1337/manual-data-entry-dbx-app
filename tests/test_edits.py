@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from mde.config import parse_tables
 from mde.edits import build_statements, describe_db_error, diff, validate
@@ -25,7 +25,7 @@ business_key: [currency_code]
     ]
 )
 LOOKUPS = {"currency": {"EUR", "USD"}}
-NOW = datetime(2027, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2027, 1, 1, tzinfo=UTC)
 
 
 def row(key, code="EUR", year=2027, rate=1.0, comment=None, **extra):

@@ -1,52 +1,16 @@
-"""Per-request, on-behalf-of-user Lakebase access (ADR 0002)."""
+"""Reads and writes of Managed Table data, one short-lived connection per request (ADR 0002)."""
 
-import hashlib
-import os
-import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
+
 import psycopg
 
 from mde.config import Table
 from mde.ddl import q, qt
 from mde.edits import build_statements, describe_db_error, diff, validate
 from mde.grid import select_sql
-
-
-GROUP_TTL_SECONDS = 60
-_group_cache: dict[str, tuple[float, list[str]]] = {}
-
-
-def user_groups(host: str, token: str) -> list[str]:
-    """Databricks groups of the token's user (SCIM), cached briefly to avoid a lookup on every callback."""
-    key = hashlib.sha256(token.encode()).hexdigest()
-    now = time.monotonic()
-    hit = _group_cache.get(key)
-    if hit and now - hit[0] < GROUP_TTL_SECONDS:
-        return hit[1]
-    from databricks.sdk import WorkspaceClient
-
-    me = WorkspaceClient(host=host, token=token, auth_type="pat").current_user.me()
-    groups = [g.display for g in me.groups or [] if g.display]
-    for k in [k for k, (t, _) in _group_cache.items() if now - t >= GROUP_TTL_SECONDS]:
-        del _group_cache[k]
-    _group_cache[key] = (now, groups)
-    return groups
-
-
-def connect(role: str, token: str) -> psycopg.Connection:
-    """Open a short-lived direct connection as the group role, with the user's token as password."""
-    # Group roles can't use the PgBouncer pooler, so strip "-pooler" from the host.
-    host = os.environ["PGHOST"].replace("-pooler", "")
-    return psycopg.connect(
-        host=host,
-        port=os.environ.get("PGPORT", "5432"),
-        dbname=os.environ["PGDATABASE"],
-        user=role,
-        password=token,
-        sslmode="require",
-        connect_timeout=10,
-    )
+from mde.history import HISTORY_SQL, history_lines
+from mde.infra.lakebase import connect
 
 
 def lookup_values(conn: psycopg.Connection, table: Table, tables: dict[str, Table]) -> dict[str, list]:
@@ -64,18 +28,15 @@ def lookup_values(conn: psycopg.Connection, table: Table, tables: dict[str, Tabl
 
 def fetch_rows(table: Table, role: str, token: str, email: str, show_deleted: bool,
                tables: dict[str, Table] | None = None) -> tuple[list[dict], dict[str, list]]:
-    with connect(role, token) as conn:
-        with conn.transaction():
-            conn.execute("SELECT set_config('app.user', %s, true)", (email,))
-            cur = conn.execute(select_sql(table, show_deleted))
-            names = [d.name for d in cur.description]
-            rows = [dict(zip(names, (_plain(v) for v in row))) for row in cur.fetchall()]
-            return rows, lookup_values(conn, table, tables or {})
+    with connect(role, token) as conn, conn.transaction():
+        conn.execute("SELECT set_config('app.user', %s, true)", (email,))
+        cur = conn.execute(select_sql(table, show_deleted))
+        names = [d.name for d in cur.description]
+        rows = [dict(zip(names, (_plain(v) for v in row))) for row in cur.fetchall()]
+        return rows, lookup_values(conn, table, tables or {})
 
 
 def fetch_history(table: Table, row_id: int, role: str, token: str) -> list[dict]:
-    from mde.history import HISTORY_SQL, history_lines
-
     with connect(role, token) as conn:
         cur = conn.execute(HISTORY_SQL, (table.name, row_id))
         names = [d.name for d in cur.description]
@@ -96,13 +57,14 @@ def save_changes(table: Table, tables: dict[str, Table], role: str, token: str, 
         key = None
         try:
             with conn.transaction():
-                for stmt in build_statements(table, changes, email, datetime.now(timezone.utc)):
+                for stmt in build_statements(table, changes, email, datetime.now(UTC)):
                     key = stmt.key
                     conn.execute(stmt.sql, stmt.params)
         except psycopg.Error as e:
             msg = describe_db_error(e.sqlstate, str(e).splitlines()[0] if str(e) else type(e).__name__)
             return {key or "": [msg]}
     return {}
+
 
 def _plain(v):
     """JSON-friendly cell value."""
@@ -113,3 +75,4 @@ def _plain(v):
     if hasattr(v, "isoformat"):
         return v.isoformat()
     return str(v)
+
