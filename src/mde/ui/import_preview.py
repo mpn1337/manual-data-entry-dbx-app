@@ -149,15 +149,26 @@ def excel_menu() -> html.Div:
             html.Div(
                 [
                     html.Button(
-                        "Import from Excel", id="import-open", className="menu-item item-import", **{"data-imp": "open"}
+                        "Import from Excel",
+                        id="import-open",
+                        className="menu-item item-import",
+                        role="menuitem",
+                        **{"data-imp": "open"},
                     ),
-                    html.Button("Download template", id="download-template", className="menu-item item-template"),
-                    html.Button("Export to Excel", id="download-export", className="menu-item item-export"),
+                    html.Button(
+                        "Download template",
+                        id="download-template",
+                        className="menu-item item-template",
+                        role="menuitem",
+                    ),
+                    html.Button(
+                        "Export to Excel", id="download-export", className="menu-item item-export", role="menuitem"
+                    ),
                     dcc.Download(id="download-file"),
                 ],
                 id="excel-menu",
                 className="menu",
-                **{"data-menu": "excel-menu", "aria-labelledby": "excel-menu-trigger"},
+                **{"data-menu": "excel-menu", "role": "menu", "aria-labelledby": "excel-menu-trigger"},
             ),
         ],
         className="menu-wrap",
