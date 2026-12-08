@@ -9,6 +9,8 @@ from mde.ui import history_drawer
 
 GRID_OPTIONS = {
     "getRowId": "params.data._key",
+    "singleClickEdit": True,
+    "stopEditingWhenCellsLoseFocus": True,
     "undoRedoCellEditing": True,
     "undoRedoCellEditingLimit": 50,
     "rowSelection": {"mode": "multiRow", "checkboxes": True, "headerCheckbox": True, "enableClickSelection": False},

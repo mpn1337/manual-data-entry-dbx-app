@@ -90,11 +90,9 @@ def test_user_columns_are_editable_but_business_key_only_on_unsaved_rows():
     assert all(c["editable"] is False for c in column_defs(CURRENCY, can_edit=False))
 
 
-def test_first_column_carries_the_row_selection_checkbox_so_rows_can_be_deleted():
+def test_no_column_adds_its_own_selection_checkbox_since_the_grid_provides_one():
     defs = column_defs(CURRENCY)
-    assert defs[0]["checkboxSelection"] is True
-    assert defs[0]["headerCheckboxSelection"] is True
-    assert not any("checkboxSelection" in d for d in defs[1:])
+    assert not any("checkboxSelection" in d or "headerCheckboxSelection" in d for d in defs)
 
 
 def test_lookup_columns_use_a_dropdown_of_the_given_values():
