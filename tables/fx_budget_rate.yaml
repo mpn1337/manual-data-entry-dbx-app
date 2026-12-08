@@ -2,7 +2,7 @@ name: fx_budget_rate
 description: Budget FX rates
 access:
   read: [users]
-  edit: [users]
+  edit: [users, admins]
 columns:
   - {name: currency_code, type: text, nullable: false, ownership: user, lookup: currency}
   - {name: year, type: integer, nullable: false, ownership: user, min: 2000, max: 2100}
