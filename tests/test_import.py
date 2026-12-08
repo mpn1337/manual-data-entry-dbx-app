@@ -1,0 +1,78 @@
+from decimal import Decimal
+from io import BytesIO
+
+from openpyxl import Workbook
+
+from mde.config import parse_tables
+from mde.importing import preview
+
+(FX,) = parse_tables(
+    [
+        """
+name: fx
+access: {read: [r], edit: [e]}
+columns:
+  - {name: currency_code, type: text, nullable: false}
+  - {name: year, type: integer, nullable: false}
+  - {name: rate, type: numeric, nullable: false}
+  - {name: comment, type: text}
+business_key: [currency_code, year]
+"""
+    ]
+)
+CURRENT = {
+    "1": {"id": 1, "currency_code": "EUR", "year": 2026, "rate": Decimal("7.5"), "comment": "old", "is_deleted": False},
+    "2": {"id": 2, "currency_code": "USD", "year": 2026, "rate": Decimal("6.9"), "comment": None, "is_deleted": False},
+}
+
+
+def xlsx(*rows) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    for r in rows:
+        ws.append(list(r))
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def run(*rows):
+    return preview(FX, xlsx(*rows), CURRENT, {})
+
+
+HEAD = ("currency_code", "year", "rate", "comment")
+
+
+def test_unknown_key_is_new():
+    p = run(HEAD, ("SEK", 2026, 10.5, "x"))
+    assert [r["currency_code"] for r in p.new] == ["SEK"]
+    assert p.changes.inserts[0][1] == {"currency_code": "SEK", "year": 2026, "rate": Decimal("10.5"), "comment": "x"}
+
+
+def test_matching_key_with_different_value_is_changed_with_old_and_new():
+    p = run(HEAD, ("EUR", 2026, 7.6, "old"))
+    (c,) = p.changed
+    assert c.changes == {"rate": (Decimal("7.5"), Decimal("7.6"))}
+    assert p.changes.updates[0][:2] == ("1", 1)
+
+
+def test_matching_key_with_same_values_is_unchanged():
+    p = run(HEAD, ("EUR", 2026, 7.5, "old"))
+    assert len(p.unchanged) == 1 and not p.changes
+
+
+def test_blank_keeps_and_null_clears():
+    p = run(HEAD, ("EUR", 2026, 7.5, None), ("USD", 2026, 6.9, "null"))
+    assert [c.key for c in p.changed] == []  # EUR blank keeps "old"; USD comment already None
+    p = run(HEAD, ("EUR", 2026, 7.5, " NULL "))
+    assert p.changed[0].changes == {"comment": ("old", None)}
+
+
+def test_omitted_optional_column_untouched_and_unknown_header_warned():
+    p = run(("currency_code", "year", "rate", "bogus"), ("EUR", 2026, 7.5, "z"))
+    assert p.unchanged and any("bogus" in w for w in p.warnings)
+
+
+def test_keys_match_after_trim_and_exact_case():
+    p = run(HEAD, (" EUR ", 2026, 7.5, "old"), ("eur", 2026, 1, "x"))
+    assert len(p.unchanged) == 1 and [r["currency_code"] for r in p.new] == ["eur"]

@@ -1,0 +1,80 @@
+"""Pure import logic: parse an Excel file and classify its rows against the current rows as an Import Preview."""
+
+from dataclasses import dataclass, field
+from io import BytesIO
+from typing import Any
+
+from openpyxl import load_workbook
+
+from mde.config import Table
+from mde.edits import ChangeSet, Row, coerce
+
+
+@dataclass
+class ChangedRow:
+    key: str
+    id: int
+    values: Row
+    changes: dict[str, tuple[Any, Any]]  # column -> (old, new)
+
+
+@dataclass
+class ImportPreview:
+    new: list[Row] = field(default_factory=list)
+    changed: list[ChangedRow] = field(default_factory=list)
+    unchanged: list[Row] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    changes: ChangeSet = field(default_factory=ChangeSet)
+
+
+def _text(v: Any) -> Any:
+    return v.strip() if isinstance(v, str) else v
+
+
+def _is_null_token(v: Any) -> bool:
+    return isinstance(v, str) and v.strip().lower() == "null"
+
+
+def _is_blank(v: Any) -> bool:
+    return v is None or (isinstance(v, str) and v.strip() == "")
+
+
+def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], lookups: dict[str, set]) -> ImportPreview:
+    """Classify the rows of the first sheet as New, Changed or Unchanged by Business Key."""
+    out = ImportPreview()
+    sheet = load_workbook(BytesIO(xlsx_bytes), read_only=True, data_only=True).worksheets[0]
+    rows = sheet.iter_rows(values_only=True)
+    headers = [str(h).strip() if h is not None else "" for h in next(rows)]
+    cols = {c.name: c for c in table.columns}
+    index = {h: i for i, h in enumerate(headers) if h in cols}
+    out.warnings += [f"Unknown column '{h}' ignored" for h in headers if h and h not in cols]
+
+    def key_of(row: Row) -> tuple:
+        return tuple(row[k] for k in table.business_key)
+
+    existing = {key_of(r): (k, r) for k, r in current_rows.items()}
+    for raw in rows:
+        if all(_is_blank(v) for v in raw):
+            continue
+        given: Row = {}
+        for name, i in index.items():
+            v = raw[i] if i < len(raw) else None
+            if _is_null_token(v):
+                given[name] = None
+            elif not _is_blank(v):
+                given[name] = coerce(cols[name], _text(v))[0]
+        hit = existing.get(key_of(given))
+        if hit is None:
+            values = {c.name: given.get(c.name) for c in table.columns}
+            out.new.append(values)
+            out.changes.inserts.append((f"import-{len(out.new)}", values))
+            continue
+        key, cur = hit
+        diffs = {n: (cur.get(n), v) for n, v in given.items() if cur.get(n) != v}
+        if not diffs:
+            out.unchanged.append(cur)
+            continue
+        values = {c.name: given.get(c.name, cur.get(c.name)) for c in table.columns}
+        out.changed.append(ChangedRow(key, int(cur["id"]), values, diffs))
+        out.changes.updates.append((key, int(cur["id"]), values))
+    return out
