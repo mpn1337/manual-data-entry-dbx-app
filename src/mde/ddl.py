@@ -126,7 +126,8 @@ def plan(tables: list[Table], existing: ExistingSchema) -> list[str]:
     stmts = [f"CREATE SCHEMA IF NOT EXISTS {q(SCHEMA)}"]
     groups = sorted({g for t in tables for g in (*t.access.read, *t.access.edit)})
     stmts += [_role(g) for g in groups]
-    stmts += [CHANGE_HISTORY, CHANGE_HISTORY_IMPORT_BATCH, f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
+    stmts += [CHANGE_HISTORY, CHANGE_HISTORY_IMPORT_BATCH]
+    stmts += [f"ALTER TABLE {qt('change_history')} ENABLE ROW LEVEL SECURITY", TRIGGER_FUNCTION]
 
     for t in tables:
         if t.name in existing:

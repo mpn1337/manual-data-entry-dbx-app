@@ -19,7 +19,7 @@ class ChangeSet:
     restores: list[tuple[str, int, Row]] = field(default_factory=list)  # (key, id, values) -> Restore and update
 
     def __bool__(self) -> bool:
-            return bool(self.inserts or self.updates or self.deletes or self.restores)
+        return bool(self.inserts or self.updates or self.deletes or self.restores)
 
 
 @dataclass
