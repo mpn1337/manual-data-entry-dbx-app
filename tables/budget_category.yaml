@@ -1,0 +1,17 @@
+name: budget_category
+description: Budget categories
+access:
+  read: [users]
+  edit: [users, admins]
+columns:
+  - {name: category_code, type: text, nullable: false, ownership: user, regex: '^[A-Z_]+$'}
+  - {name: description, type: text, nullable: false, ownership: user}
+  - {name: cost_type, type: text, nullable: false, ownership: user, allowed_values: [FIXED, VARIABLE]}
+  - {name: is_active, type: boolean, nullable: false, ownership: user}
+business_key: [category_code]
+seed:
+  - {category_code: PERSONNEL, description: Personnel costs, cost_type: FIXED, is_active: true}
+  - {category_code: SOFTWARE, description: Software licenses, cost_type: FIXED, is_active: true}
+  - {category_code: TRAVEL, description: Travel expenses, cost_type: VARIABLE, is_active: true}
+  - {category_code: MARKETING, description: Marketing expenses, cost_type: VARIABLE, is_active: true}
+  - {category_code: OFFICE, description: Office expenses, cost_type: VARIABLE, is_active: true}
