@@ -8,6 +8,10 @@ Before building or changing anything on Databricks Apps (Dash app structure, aut
 
 Databricks CLI profile for this project's workspace: `free edition` (https://dbc-e3f191cd-7308.cloud.databricks.com/). Always pass `--profile "free edition"`.
 
+## UI changes: modern-web-guidance (RULE)
+
+Every time something is added or changed in the UI (HTML/CSS/clientside JS, Dash layout, styling, components), first invoke the `modern-web-guidance` skill (installed via `npx modern-web-guidance@latest install`) and follow its guidance before writing the code.
+
 ## Old vs. new solution (IMPORTANT)
 
 The workspace already contains an **old, abandoned solution**: app `manual-data-entry-app`, Lakebase project `manual-data-entry` (also `mdm-lakebase` and `dp-interface-dev`). **Never modify, deploy to, or reuse these.** All work in this repository targets the **v2** solution, and every new Databricks resource must carry the `v2` suffix: app `manual-data-entry-v2`, Lakebase project `manual-data-entry-v2`, bundle name `manual-data-entry-v2`.
