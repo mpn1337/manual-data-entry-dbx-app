@@ -86,6 +86,12 @@ def column_defs(
                 f"Lookup → {target}{' · Business key (immutable)' if is_business_key else ''}, "
                 f"{c.type}{'' if c.nullable else ', required'}"
             )
+        elif c.allowed_values:
+            d["headerClass"] = [*d.get("headerClass", []), "header-tag-enum"]
+            bk_suffix = " · Business key (immutable)" if is_business_key else ""
+            d["headerTooltip"] = (
+                f"Enum, {c.type}{'' if c.nullable else ', required'}{bk_suffix}"
+            )
         if c.type in NUMERIC_TYPES:
             d.update(type="rightAligned", cellClass=[d["cellClass"], "num"])
         if c.type == "timestamp":
@@ -93,6 +99,9 @@ def column_defs(
         if c.lookup:
             d["cellEditor"] = "agSelectCellEditor"
             d["cellEditorParams"] = {"values": lookups.get(c.lookup, [])}
+        elif c.allowed_values:
+            d["cellEditor"] = "agSelectCellEditor"
+            d["cellEditorParams"] = {"values": c.allowed_values}
         defs.append(d)
     for s in SYSTEM_COLUMNS:
         d = {
