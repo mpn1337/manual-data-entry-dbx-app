@@ -43,13 +43,19 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
 
     Behaviour comes from column metadata (managed_by / editable). The Business Key is editable only on unsaved
     rows; Lookup columns get a dropdown of `lookups[target]`.
+    
+    Business keys and system-managed columns are visually distinguished via header background colors:
+    - Business keys: blue header background
+    - System-managed: grey header background
+    - User-managed: white header background (default)
     """
     lookups = lookups or {}
     defs = []
     for c in table.columns:
         meta = {"managed_by": c.ownership, "editable": True}
         rule = "!params.data.is_deleted"
-        if c.name in table.business_key:
+        is_business_key = c.name in table.business_key
+        if is_business_key:
             rule = "!!params.data._new && " + rule
         editable = can_edit and meta["editable"]
         d: dict = {
@@ -66,6 +72,9 @@ def column_defs(table: Table, lookups: dict[str, list] | None = None, can_edit: 
             "headerTooltip": f"{c.type}{'' if c.nullable else ', required'}",
             "minWidth": WIDTHS.get(c.type, 140),
         }
+        if is_business_key:
+            d["headerClass"] = "header-business-key"
+            d["headerTooltip"] = f"Business key (immutable), {c.type}{'' if c.nullable else ', required'}"
         if c.type in NUMERIC_TYPES:
             d.update(type="rightAligned", cellClass=[d["cellClass"], "num"])
         if c.type == "timestamp":

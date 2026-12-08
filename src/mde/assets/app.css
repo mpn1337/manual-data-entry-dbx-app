@@ -48,8 +48,10 @@ body { margin:0; }
 .ag-theme-quartz { --ag-font-size:13px; --ag-grid-size:5px; --ag-header-background-color:#f6f8fa; }
 .cell-editable { background:#fff; }
 .cell-readonly, .managed-cell { background:#f6f7f9; color:#5f6b78; }
-.managed-cell { font-size:12px; }
-.managed-header { color:#7d8b9a; font-style:italic; }
+.managed-cell { font-size:12px; background:#e8ebef; color:#5f6b78; }
+.managed-header { background:#e8ebef; color:#5f6b78; font-style:italic; }
+.cell-business-key { background:#d4e5ff; color:var(--ink); }
+.header-business-key { background:#d4e5ff; color:#0052cc; font-weight:600; }
 .num { font-variant-numeric:tabular-nums; }
 .cell-changed { background:var(--warn) !important; box-shadow:inset 3px 0 0 #e0a100; }
 .cell-error { background:#fdecea !important; box-shadow:inset 0 0 0 2px var(--err); }
@@ -60,3 +62,8 @@ body { margin:0; }
 .row-deleted .managed-cell { background:#f1f1f1; }
 .empty { text-align:center; color:var(--mute); padding:24px; }
 .empty b { display:block; color:var(--ink); font-size:15px; margin-bottom:4px; }
+
+/* ========== Column styling: Business keys and managed columns ========== */
+/* Business keys: Blue background to distinguish from regular user-managed columns */
+/* Managed columns: Gray background to show they're maintained by the database */
+

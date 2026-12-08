@@ -121,6 +121,7 @@ def workbench(tables: dict[str, Table], names: list[str], email: str | None) -> 
             dcc.Store(id="edits", data={}),
             dcc.Store(id="reload", data=0),
             dcc.Store(id="visible", data=names),
+            dcc.Location(id="url"),
             html.Div(id="beforeunload", style={"display": "none"}),
             sidebar(tables, names, email),
             html.Main(

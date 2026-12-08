@@ -45,10 +45,11 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         Input("showdel", "value"),
         Input("discard", "n_clicks"),
         Input("reload", "data"),
+        Input("url", "search"),
         prevent_initial_call="initial_duplicate",
         allow_duplicate=True,
     )
-    def load(name, showdel, _discard, _reload):
+    def load(name, showdel, _discard, _reload, search: str):
         ctx = table_context(tables, name)
         if ctx is None:
             return [], [], "", "No table selected or no access.", {}, {}
@@ -59,6 +60,7 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
             return [], [], table.name, f"Could not load {table.name}: {_db_message(e)}", {}, {}
         rows = [_prepare(r) for r in rows]
         can_edit = role in table.access.edit
+        
         return (
             rows,
             column_defs(table, lookups, can_edit),
