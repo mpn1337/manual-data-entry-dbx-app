@@ -111,7 +111,7 @@ def test_lookup_headers_are_tagged_and_tooltip_names_the_target():
             "business_key: [currency_code]\n",
         ]
     )
-    cols = {c["field"]: c for c in column_defs(tables[1], tables=tables)}
+    cols = {c["field"]: c for c in column_defs(tables[1], tables={t.name: t for t in tables})}
     d = cols["currency_code"]
     assert d["headerClass"] == ["header-business-key", "header-tag-bk", "header-tag-fk"]
     assert d["headerTooltip"].startswith("Business key (immutable) · Lookup → currency.currency_code")

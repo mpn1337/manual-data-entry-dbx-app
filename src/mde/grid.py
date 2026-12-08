@@ -39,7 +39,7 @@ INVALID_RULE = '!!params.data._new && (params.value == null || params.value === 
 
 
 def column_defs(
-    table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True, tables: list[Table] | None = None
+    table: Table, lookups: dict[str, list] | None = None, can_edit: bool = True, tables: dict[str, Table] | None = None
 ) -> list[dict]:
     """ag-grid column definitions. The Surrogate Key (id) is omitted; system-managed columns are read-only.
 
@@ -80,9 +80,8 @@ def column_defs(
         if c.lookup:
             d["headerClass"] = [*d.get("headerClass", []), "header-tag-fk"]
             target = c.lookup
-            by_name = {t.name: t for t in tables or []}
-            if c.lookup in by_name:
-                target = f"{c.lookup}.{by_name[c.lookup].business_key[0]}"
+            if tables and c.lookup in tables:
+                target = f"{c.lookup}.{tables[c.lookup].business_key[0]}"
             d["headerTooltip"] = (
                 f"{'Business key (immutable) · ' if is_business_key else ''}Lookup → {target}, "
                 f"{c.type}{'' if c.nullable else ', required'}"
