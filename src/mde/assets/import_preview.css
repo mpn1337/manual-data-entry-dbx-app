@@ -52,3 +52,5 @@
 .upload .link { color: #0b5fff; text-decoration: underline; }
 .warn-list { color: #b54708; margin: 0 0 8px; padding-left: 18px; font-size: .85rem; }
 .imp-body .notice { margin: 0 0 12px; }
+
+.panel > div > .btn { margin-block-end: .75rem; }

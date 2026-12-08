@@ -75,7 +75,14 @@ def _panels(table: Table, p: ImportPreview) -> dict[str, html.Table]:
         "changed": _table(head, [diff_row(r) for r in p.changed]),
         "restored": _table(head, [diff_row(r) for r in p.restored]),
         "unchanged": _table(head, [plain(r) for r in p.unchanged]),
-        "invalid": _table(["Row", "Problem"], [[i.row or "File", i.reason] for i in p.invalid]),
+        "invalid": html.Div(
+            [
+                html.Button("Download invalid rows (.xlsx)", id="import-download-invalid", className="btn"),
+                _table(["Row", "Problem"], [[i.row or "File", i.reason] for i in p.invalid]),
+            ]
+        )
+        if p.invalid
+        else _table(["Row", "Problem"], []),
     }
 
 
@@ -161,6 +168,7 @@ def dialog() -> html.Dialog:
                     html.Div(id="import-error", role="alert"),
                     dcc.Store(id="import-file"),
                     dcc.Store(id="import-done"),
+                    dcc.Download(id="import-invalid-download"),
                 ],
                 className="imp-body",
             ),

@@ -199,3 +199,31 @@ def test_naive_excel_timestamp_matches_timezone_aware_current_value():
     cur = {"1": {"id": 1, "code": "A", "at": datetime(2026, 1, 2, 3, 4, tzinfo=UTC), "is_deleted": False}}
     p = preview(ev, xlsx(("code", "at"), ("A", datetime(2026, 1, 2, 3, 4))), cur, {})
     assert len(p.unchanged) == 1 and not p.changed
+
+
+def _download(invalid):
+    from openpyxl import load_workbook
+
+    from mde.importing import invalid_rows_xlsx
+
+    ws = load_workbook(BytesIO(invalid_rows_xlsx(invalid))).worksheets[0]
+    return [list(r) for r in ws.iter_rows(values_only=True)]
+
+
+def test_preview_records_business_key_on_invalid_rows():
+    p = run(HEAD, ("EUR", 2026, "abc", None), ("SEK", 2026, 1, None), ("SEK", 2026, 2, None))
+    assert [(i.row, i.key) for i in p.invalid] == [(2, "EUR \u00b7 2026"), (4, "SEK \u00b7 2026")]
+
+
+def test_invalid_rows_xlsx_has_row_key_reason():
+    from mde.importing import InvalidRow
+
+    rows = _download([InvalidRow(2, "Bad rate", "EUR \u00b7 2026"), InvalidRow(0, "The file is empty")])
+    assert rows == [["Row", "Key", "Reason"], [2, "EUR \u00b7 2026", "Bad rate"], [None, None, "The file is empty"]]
+
+
+def test_invalid_rows_xlsx_keeps_formula_like_text_as_text():
+    from mde.importing import InvalidRow
+
+    rows = _download([InvalidRow(3, "=1+1", "=SUM(A1)")])
+    assert rows[1] == [3, "=SUM(A1)", "=1+1"]

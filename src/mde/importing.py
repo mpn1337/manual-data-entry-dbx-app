@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from mde.config import Column, Table
 from mde.edits import ChangeSet, Row, coerce, validate
@@ -35,6 +35,7 @@ MAX_ROWS = 10_000
 class InvalidRow:
     row: int  # spreadsheet row number (0 for file-level problems)
     reason: str
+    key: str = ""  # Business Key of the row, blank when unknown
 
 
 @dataclass
@@ -81,6 +82,25 @@ def _is_blank(v: Any) -> bool:
     return v is None or (isinstance(v, str) and v.strip() == "")
 
 
+def key_text(values: tuple) -> str:
+    return " \u00b7 ".join(str(v) for v in values)
+
+
+def invalid_rows_xlsx(invalid: list[InvalidRow]) -> bytes:
+    """Excel file listing each Invalid row's row number, Business Key and reason; text is never a formula."""
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Row", "Key", "Reason"])
+    for i in invalid:
+        ws.append([i.row or None, i.key or None, i.reason])
+        for cell in ws[ws.max_row][1:]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], lookups: dict[str, set]) -> ImportPreview:
     """Classify the rows of the first sheet as New, Changed, Unchanged or Invalid by Business Key."""
     out = ImportPreview()
@@ -116,6 +136,7 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
 
     existing = {key_of(r): (k, r) for k, r in current_rows.items()}
     seen: dict[tuple, int] = {}
+    keys: dict[str, str] = {}
     checks = ChangeSet()  # every row's final values, validated with the manual-edit rules
     parsed: list[tuple[Row, Row | None, str | None]] = []  # (given, current row, its key)
     data_rows = 0
@@ -138,7 +159,7 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
             continue
         bk = key_of(given)
         if bk in seen:
-            out.invalid.append(InvalidRow(line, f"Duplicate Business Key (also on row {seen[bk]})"))
+            out.invalid.append(InvalidRow(line, f"Duplicate Business Key (also on row {seen[bk]})", key_text(bk)))
             continue
         seen[bk] = line
         hit = existing.get(bk)
@@ -146,9 +167,10 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
         # a blank cell keeps the current value on a matched row and is NULL on a new row
         values = {c.name: given[c.name] if c.name in given else cur.get(c.name) for c in table.columns}
         checks.updates.append((str(line), 0, values))
+        keys[str(line)] = key_text(bk)
         parsed.append((given, hit[1] if hit else None, hit[0] if hit else None))
     for line, msgs in validate(table, checks, {}, lookups).items():
-        out.invalid += [InvalidRow(int(line), m) for m in msgs]
+        out.invalid += [InvalidRow(int(line), m, keys.get(line, "")) for m in msgs]
     out.invalid.sort(key=lambda i: i.row)
     if out.blocked:
         return out

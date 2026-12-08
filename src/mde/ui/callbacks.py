@@ -4,13 +4,13 @@ import base64
 import uuid
 
 import psycopg
-from dash import ClientsideFunction, Dash, Input, Output, State, callback_context, html, no_update
+from dash import ClientsideFunction, Dash, Input, Output, State, callback_context, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 
 from mde.config import Table
 from mde.edits import by_column, clear_cell_error, describe_db_error, diff
 from mde.grid import column_defs
-from mde.importing import fingerprint, preview
+from mde.importing import InvalidRow, fingerprint, invalid_rows_xlsx, preview
 from mde.repository import apply_import, fetch_history, fetch_import_context, fetch_rows, save_changes
 from mde.state import action_bar_mode, changed_columns, save_state, selection_state, unsaved_summary
 from mde.ui import history_drawer, import_preview
@@ -287,13 +287,30 @@ def register_callbacks(app: Dash, tables: dict[str, Table]) -> None:
         p = preview(table, _decode(contents), current, lookups)
         return (
             import_preview.preview_view(table, p),
-            {"contents": contents, "fingerprint": fingerprint(p)},
+            {
+                "contents": contents,
+                "fingerprint": fingerprint(p),
+                "invalid": [[i.row, i.reason, i.key] for i in p.invalid],
+            },
             import_preview.apply_disabled(p),
             import_preview.apply_label(p),
             f"{table.name} \u00b7 {filename}",
             None,
             no_update,
         )
+
+    @app.callback(
+        Output("import-invalid-download", "data"),
+        Input("import-download-invalid", "n_clicks"),
+        State("import-file", "data"),
+        State("table", "value"),
+        prevent_initial_call=True,
+    )
+    def download_invalid(n, file, name):
+        if not n or not file or not file.get("invalid"):
+            raise PreventUpdate
+        rows = [InvalidRow(*r) for r in file["invalid"]]
+        return dcc.send_bytes(invalid_rows_xlsx(rows), f"{name}_invalid_rows.xlsx")
 
     @app.callback(
         Output("import-error", "children", allow_duplicate=True),
