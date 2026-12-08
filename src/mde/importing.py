@@ -36,7 +36,7 @@ def _convert(col: Column, v: Any) -> Any:
     """Convert a cell for comparison; unconvertible values stay raw so validation, not the import, rejects them."""
     v = _text(v)
     if col.type == "text" and v is not None and not isinstance(v, str):
-        return str(v)
+        return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
     if col.type == "date" and isinstance(v, datetime):
         return v.date()
     value, error = coerce(col, v)
@@ -76,7 +76,7 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
         return tuple(row[k] for k in table.business_key)
 
     existing = {key_of(r): (k, r) for k, r in current_rows.items()}
-    for raw in rows:
+    for line, raw in enumerate(rows, start=2):
         if all(_is_blank(v) for v in raw):
             continue
         given: Row = {}
@@ -86,6 +86,9 @@ def preview(table: Table, xlsx_bytes: bytes, current_rows: dict[str, Row], looku
                 given[name] = None
             elif not _is_blank(v):
                 given[name] = _convert(cols[name], v)
+        if any(given.get(k) is None for k in table.business_key):
+            out.warnings.append(f"Row {line}: Business Key is blank, row skipped")
+            continue
         hit = existing.get(key_of(given))
         if hit is None:
             values = {c.name: given.get(c.name) for c in table.columns}

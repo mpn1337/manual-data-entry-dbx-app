@@ -10,6 +10,7 @@ src/mde/
   config.py       Managed Table config (tables/*.yaml) parsed into models
   ddl.py          DDL planning (pure)           migrate.py   migrate CLI
   edits.py        diff / validate / build SQL for a Save (pure)
+  importing.py    parse an Excel file into an Import Preview (pure)
   grid.py         Grid column defs, SELECT SQL, access/role helpers (pure)
   state.py        UI state rules as pure functions (toolbar, lock, save state)
   history.py      Change History SQL + formatting
@@ -25,7 +26,7 @@ tests/
 
 ## Dependency rules
 
-Direction: `app -> ui -> repository -> infra`; pure modules (`config`, `ddl`, `edits`, `grid`, `state`, `history`) depend on nothing above them.
+Direction: `app -> ui -> repository -> infra`; pure modules (`config`, `ddl`, `edits`, `importing`, `grid`, `state`, `history`) depend on nothing above them.
 
 - Pure modules must not import `dash`, `flask`, `psycopg`, `databricks`, `mde.ui`, `mde.infra`, `mde.repository`.
 - `repository` and `infra` must not import `dash`/`flask`/`mde.ui`. Only `infra` imports `databricks`.

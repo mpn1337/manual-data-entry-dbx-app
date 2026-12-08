@@ -95,6 +95,20 @@ def test_system_columns_are_warned_and_missing_key_column_is_rejected():
         run(("rate",), (1,))
 
 
+def test_blank_business_key_does_not_crash_and_numeric_text_key_matches():
+    p = run(HEAD, (None, 2026, 1, "x"), ("NULL", 2026, 1, "x"))
+    assert not p.new and sum("Business Key is blank" in w for w in p.warnings) == 2
+    (t,) = parse_tables(
+        [
+            "name: n\naccess: {read: [r], edit: [e]}\n"
+            "columns:\n  - {name: k, type: text, nullable: false}\n  - {name: v, type: text}\n"
+            "business_key: [k]\n"
+        ]
+    )
+    cur = {"1": {"id": 1, "k": "1", "v": "a", "is_deleted": False}}
+    assert preview(t, xlsx(("k", "v"), (1.0, "a")), cur, {}).unchanged
+
+
 def test_keys_match_after_trim_and_exact_case():
     p = run(HEAD, (" EUR ", 2026, 7.5, "old"), ("eur", 2026, 1, "x"))
     assert len(p.unchanged) == 1 and [r["currency_code"] for r in p.new] == ["eur"]
